@@ -300,7 +300,8 @@ func _go_album() -> void:
 				pairs.append({"id": pr["id"], "a": pr["a"], "b": pr["b"], "fact": str(pr.get("fact", "")),
 					"stage": Progress.pair_stage(pr["id"])})
 		data.append({"id": p["id"], "name": p["name"], "icon": UiTheme.pack_icon(p["id"]),
-			"color": UiTheme.pack_color(p["id"]), "locked": locked, "pairs": pairs})
+			"color": UiTheme.pack_color(p["id"]), "category": str(p.get("category", Packs.DEFAULT_CATEGORY)),
+			"locked": locked, "pairs": pairs})
 	board.build_album(data)
 	board.fly_to_station("album", 0.9 if board.station != "album" else 0.0)
 	ui.show_album()

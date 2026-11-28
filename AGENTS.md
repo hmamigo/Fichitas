@@ -34,7 +34,7 @@ Todo ocurre sobre el **mismo suelo de cubos de colores**. No se cambia de pantal
 - Estaciones: **menú**, **materias**, **modo**, **tablero**, **nivel completado**, **álbum de datos curiosos** y **cómo jugar**.
 - Las estaciones están en **fila horizontal** (ayuda −51, álbum −41, menú −31, materias −21, temas −15, modo −9, tablero 0, victoria +10; entre materias, temas y modo hay 6, como ya había entre materias y modo) y la cámara se mueve en horizontal entre ellas. El tablero ancho (hasta ±5,5) no debe tocar la mesa del modo: si se mueve una estación, revisar el vuelo en pantalla ancha.
 - El paso **modo** ("¿Cómo quieres jugar?") va entre materias y tablero: el jugador elige Memoria o Asociación recién cuando ya eligió qué practicar. El menú principal no cambia modos.
-- El álbum de datos curiosos es una estación 3D como Materias, con fichas iguales a las del juego y la cámara moviéndose en vertical. La cámara debe estar algo más alejada que en otras estaciones.
+- El álbum de datos curiosos es una estación 3D como Materias: una mesa por categoría (Peques, Exploradores y Nerds, con su rótulo plano y el marco de su color), cada una con las fichas iguales a las del juego y la cámara moviéndose en vertical. La cámara debe estar algo más alejada que en otras estaciones.
 - "Nivel completado" es una **estación 3D** a la derecha del tablero (una mesa con cabecera, las fichas de las parejas como las del álbum y un botón), a la que se llega solo moviendo la cámara.
 - Materias son **varias mesas** (una por grupo), no una columna única; el usuario hace zoom y recorre la lista a mano, igual que en el tablero.
 - La cámara **no rota libremente**: solo zoom y desplazamiento. La inclinación es **una sola** (`Board.TILT`, en radianes) para todas las estaciones: las mesas no tienen su propio `TILT`, porque el vuelo entre estaciones interpola el ángulo y dos valores distintos harían que la cámara se incline a mitad de camino (`test_flow` lo comprueba).
@@ -63,7 +63,7 @@ Todo ocurre sobre el **mismo suelo de cubos de colores**. No se cambia de pantal
 - **Aviso de desplazamiento**: la primera vez que se abre una lista larga, `main._show_pan_hint()` muestra "Deslizá para recorrer y usá dos dedos para acercar." y lo recuerda en `Progress.data["hint"]`.
 - **El tablero se limpia al llegar**: `Board._arrive()` retira las fichas recién al terminar el vuelo (si la estación destino no es la partida), así el mundo no se vacía antes de que la cámara se vaya. No hay que llamar `board.stop()` al salir de una estación.
 - **Contador de parejas**: la franja del título del tablero muestra "Nivel 2 · Memoria · 1 de 3". Se actualiza una vez por pareja (`Board.set_progress` + `FlatLabel.update`), no en cada frame.
-- **Álbum legible**: las dos fichas de una pareja van juntas y entre parejas hay más aire (`PAIR_GAP`). Tocar una pareja no dominada avisa en qué materia jugarla.
+- **Álbum legible**: una mesa por categoría (Peques, Exploradores, Nerds), como en Materias, con su cabecera plana y el marco de su color; dentro, una sección por materia. Las dos fichas de una pareja van juntas y entre parejas hay más aire (`PAIR_GAP`). Tocar una pareja no dominada avisa en qué materia jugarla.
 - **Victoria con muchas parejas**: las parejas se muestran como en el álbum (las dos fichas juntas, boca arriba si están dominadas y boca abajo si no), de dos parejas por fila. Entran hasta 6 parejas (`main.WIN_DOMS`, 12 fichas) y el resto se resume en una ficha "+N"; así la mesa se mantiene dentro del encuadre. Son las mismas fichas 3D del álbum (`AlbumTile`) y el alto de la cuadrícula se mide con las fichas dibujadas, no con el total. La cabecera se ajusta al largo del mensaje (`HEAD_H`/`HEAD_H_LONG`) y el botón es más bajo que una loseta (`BTN_H`) para no competir con las fichas.
 - **Menú sin ruido**: el lema va plano con halo (nunca en una pastilla, que parecería un botón) y no hay pie 2D. La capa 2D del menú solo lleva el logo, el título y la pastilla de Sonido/Vibración.
 
@@ -78,7 +78,7 @@ Todo ocurre sobre el **mismo suelo de cubos de colores**. No se cambia de pantal
 | `MODE` | `StationMode` (x = -9) | Rótulo "¿Cómo quieres jugar?" (con la sesión) y las losetas Memoria y Asociación. | Tocar materia, recorrido general o repaso. |
 | `GAME` | Tablero (x = 0) | Fichas sobre su mesa, con el título de la partida (materia, nivel y modo) y el avance "N de M" en una franja plana arriba; la capa 2D solo tiene "Atrás". | Tocar una loseta de modo o "Siguiente nivel". |
 | `WIN` | `StationWin` (x = +10) | Cabecera con trofeo y fichas de las parejas (las mismas del álbum; hasta 12 y "+N") y la loseta "Siguiente nivel". | Al emparejar todo. |
-| `ALBUM` | `StationAlbum` (x = -35) | Rótulo "Álbum" y una sección por materia con sus parejas (las dos fichas juntas) y dato curioso. Recuerda desplazamiento y zoom. | Loseta Álbum. |
+| `ALBUM` | `StationAlbum` (x = -35) | Rótulo "Álbum" y una mesa por categoría (Peques, Exploradores, Nerds, con su rótulo plano y su marco), cada una con una sección por materia y sus parejas (las dos fichas juntas) y dato curioso. Recuerda desplazamiento y zoom. | Loseta Álbum. |
 | `HELP` | `StationHelp` (x = -45) | Mesa "¿Cómo se juega?" con cinco pasos en rótulos planos (elegir, Memoria, Asociación, desplazar/acercar, sumar niveles) y, tras los pasos 2 y 3, una demo animada de 4 fichas con su pie de texto (con las parejas de Animales). Solo informa; se recorre como Materias (paneo vertical, zoom y recuerda dónde quedó). | Loseta Cómo jugar. |
 
 - Elegir una materia, el recorrido general o el repaso **no** reparte fichas: `_prepare()` deja la sesión lista y `_go_mode()` viaja a `MODE`. La partida arranca recién en `_on_mode_chosen()`.
@@ -174,7 +174,7 @@ Fichitas/
 | `flat_label.gd` | Rótulo plano 3D (no se toca) pintado sobre la mesa; su contenido lo dibuja `Cards.label`. `FlatLabel.make()` lo crea ya horneado y `update()` cambia el contenido sin parpadeo (doble búfer). |
 | `station_mode.gd` | Paso "¿Cómo quieres jugar?": rótulo con la sesión y las losetas Memoria y Asociación. |
 | `station_win.gd` | Mesa de nivel completado: cabecera plana, fichas del álbum y la loseta de seguir. |
-| `station_album.gd` | Mesa del álbum: rótulo, secciones por materia (cabeceras planas) y parejas en fichas. |
+| `station_album.gd` | Mesas del álbum: rótulo, una mesa por categoría (cabecera plana y marco de su color), secciones por materia y parejas en fichas. |
 | `station_help.gd` | Mesa "¿Cómo se juega?": cinco pasos y dos demos con pie en rótulos planos; no se toca nada. |
 | `album_tile.gd` | Ficha del álbum (boca arriba si la pareja está dominada). |
 | `plaque.gd` | Loseta genérica del mundo: cara horneada, pulsación y animación de entrada. |

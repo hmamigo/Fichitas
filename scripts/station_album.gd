@@ -1,8 +1,9 @@
 class_name StationAlbum
 extends Node3D
-## Mesa del álbum: una sola mesa larga con una sección por materia. Cada sección lleva
-## un rótulo plano de cabecera (nombre, dominadas, barra) y las parejas como fichas iguales
-## a las del juego, de dos en dos: boca arriba si están dominadas, boca abajo si no.
+## Mesas del álbum: una mesa por categoría (Peques, Exploradores, Nerds), como en Materias,
+## cada una con su rótulo plano arriba y el marco de su color. Dentro de cada mesa va una
+## sección por materia (rótulo plano con nombre, dominadas y barra) y las parejas como fichas
+## iguales a las del juego, de dos en dos: boca arriba si están dominadas, boca abajo si no.
 ## Se recorre con la cámara (paneo vertical), igual que la mesa de materias.
 
 signal opened(pair: Dictionary)   # tocó una pareja dominada: {id, a, b, fact, stage, subject}
@@ -12,10 +13,12 @@ signal sfx(name: String)
 const COLS := 6                  # fichas por fila (3 parejas)
 const PITCH := 0.9               # casilla de cada ficha en el mundo
 const PAIR_GAP := 0.26           # aire extra entre parejas: dentro de la pareja van juntas
-const TITLE_H := 1.0             # rótulo plano "Álbum" arriba de la mesa (no se toca)
+const TITLE_H := 1.0             # rótulo plano "Álbum" arriba de las mesas (no se toca)
+const CAT_HEAD_H := 1.3          # rótulo plano de la categoría (no se toca)
 const HEAD_H := 1.2              # alto de la cabecera de cada materia
 const HEAD_GAP := 0.22           # aire entre la cabecera y sus fichas
 const SEC_GAP := 0.5             # aire entre secciones
+const TABLE_GAP := 1.2           # aire entre la mesa del título y las categorías, y entre categorías
 const PX := 133                  # píxeles de la cara horneada por unidad del mundo
 
 # Encuadre de la cámara en esta mesa
@@ -27,86 +30,140 @@ const PAN_PAD_Y := 0.11          # aire arriba y abajo al recorrer (fracción de
 
 var tiles: Array = []            # AlbumTile
 var _heads: Array = []           # FlatLabel (planos: no se tocan)
-var _table: Node3D
-var _height: float = 0.0         # alto total de las secciones (sin marco)
+var _tables: Array = []          # mesas: la del título y una por categoría
+var _height: float = 0.0         # alto total de las mesas (sin marco)
 var _shared: Dictionary = {}
 
-## `data`: Array de {id, name, icon, color, locked, pairs: [{id, a, b, fact, stage}]}.
+## `data`: Array de {id, name, icon, color, category, locked, pairs: [{id, a, b, fact, stage}]}.
 func build(data: Array) -> void:
 	clear()
 	if data.is_empty():
 		return
 	_shared = AlbumTile.shared()
 	var w: float = _width()
-	var rows_of: Array = []
-	var total: float = 0.0
-	for d in data:
-		var n: int = ((d as Dictionary)["pairs"] as Array).size() * 2
-		var rows: int = ceili(float(n) / float(COLS))
-		rows_of.append(rows)
-		total += HEAD_H + SEC_GAP
-		if rows > 0:
-			total += HEAD_GAP + float(rows) * PITCH
-	total -= SEC_GAP
-	total += TITLE_H + SEC_GAP       # el rótulo y su aire
+	# Agrupa por categoría en el orden de Materias (Peques, Exploradores, Nerds)
+	var cats: Array = []
+	for c in Packs.CATEGORIES:
+		var subs: Array = []
+		for d in data:
+			if str((d as Dictionary).get("category", Packs.DEFAULT_CATEGORY)) == str(c["id"]):
+				subs.append(d)
+		if not subs.is_empty():
+			cats.append({"cat": c, "subs": subs})
+	var heights: Array = []
+	var total: float = TITLE_H + 0.5
+	if not cats.is_empty():
+		total += TABLE_GAP
+	for e in cats:
+		var th: float = _cat_height(e["subs"])
+		heights.append(th)
+		total += th + 0.5
+	total += TABLE_GAP * float(maxi(cats.size() - 1, 0))
 	_height = total
-	_table = TileLook.table(self, w + 0.5, total + 0.5)
 	var views: Array = []
 	var z: float = -total * 0.5
 	var order: int = 0
 	var fw: int = int(w * float(PX))
 	var fh: int = int(HEAD_H * float(PX))
+	var fh_cat: int = int(CAT_HEAD_H * float(PX))
+	# Rótulo "Álbum" en su propia mesa, arriba de las categorías
+	var tt: Node3D = TileLook.table(self, w + 0.5, TITLE_H + 0.5)
+	tt.position.z = z + (TITLE_H + 0.5) * 0.5
+	_tables.append(tt)
 	var title := FlatLabel.make(self, Vector2(w, TITLE_H), {"name": "Álbum", "sub": "Completa tu colección de parejas.",
 		"icon": "cuaderno", "color": Color("c9b8ff"), "ink": Color("4b3a9a")}, 0.0, PX)
-	title.position.z = z + TITLE_H * 0.5
+	title.position.z = z + 0.25 + TITLE_H * 0.5
 	views.append_array(title.views())
 	_heads.append(title)
-	z += TITLE_H + SEC_GAP
-	for s in data.size():
-		var d: Dictionary = data[s]
-		var pairs: Array = d["pairs"]
-		var locked: bool = bool(d.get("locked", false))
+	z += TITLE_H + 0.5 + TABLE_GAP
+	for gi in cats.size():
+		var c: Dictionary = cats[gi]["cat"]
+		var subs: Array = cats[gi]["subs"]
+		var th: float = heights[gi]
+		var frame := Color(str(c["frame"]))
+		var tb: Node3D = TileLook.table(self, w + 0.5, th + 0.5, frame)
+		tb.position.z = z + (th + 0.5) * 0.5
+		_tables.append(tb)
+		var cz: float = z + 0.25
+		# Cabecera de la categoría: lo dominado de todas sus materias
 		var dom: int = 0
-		for q in pairs:
-			if int((q as Dictionary)["stage"]) == 2:
-				dom += 1
-		var head := FlatLabel.new()
-		head.setup(Vector2(w, HEAD_H))
-		head.position.z = z + HEAD_H * 0.5
-		add_child(head)
-		var face_d: Dictionary = d.duplicate()
-		face_d["sub"] = "No disponible" if locked else "Dominadas %d de %d" % [dom, pairs.size()]
-		face_d["frac"] = -1.0 if (locked or pairs.is_empty()) else float(dom) / float(pairs.size())
-		head.bake(Cards.label(face_d, fw, fh), fw, fh)
-		head.pop_in(minf(0.02 * float(order), 0.8))
-		views.append_array(head.views())
-		_heads.append(head)
-		z += HEAD_H
-		if int(rows_of[s]) > 0:
-			z += HEAD_GAP
-			for k in pairs.size():
-				# Copia con el nombre de la materia, para el aviso de una pareja no dominada
-				var pr: Dictionary = (pairs[k] as Dictionary).duplicate()
-				pr["subject"] = str(d.get("name", ""))
-				var up: bool = int(pr["stage"]) == 2
-				for side in 2:
-					var i: int = k * 2 + side
-					var t := AlbumTile.new()
-					t.setup(_shared, pr["a"] if side == 0 else pr["b"], up, PITCH, pr)
-					var col: int = i % COLS
-					var row: int = floori(float(i) / float(COLS))
-					# Las dos fichas de una pareja quedan juntas y entre parejas hay más aire
-					var cx: float = -w * 0.5 + PITCH + float(col / 2) * (2.0 * PITCH + PAIR_GAP)
-					var x: float = cx + (float(col % 2) - 0.5) * PITCH
-					t.position = Vector3(x, AlbumTile.REST, z + (float(row) + 0.5) * PITCH)
-					add_child(t)
-					order += 1
-					t.pop_in(minf(0.012 * float(order), 0.8))
-					tiles.append(t)
-			z += float(rows_of[s]) * PITCH
-		z += SEC_GAP
+		var all: int = 0
+		for d in subs:
+			for q in ((d as Dictionary)["pairs"] as Array):
+				all += 1
+				if int((q as Dictionary)["stage"]) == 2:
+					dom += 1
+		var ch := FlatLabel.new()
+		ch.setup(Vector2(w, CAT_HEAD_H))
+		ch.position.z = cz + CAT_HEAD_H * 0.5
+		add_child(ch)
+		ch.bake(Cards.label({"name": c["name"], "sub": "Dominadas %d de %d" % [dom, all],
+			"icon": c["icon"], "color": Color(str(c["color"])), "ink": Color(str(c["ink"])),
+			"frac": -1.0 if all == 0 else float(dom) / float(all)}, fw, fh_cat), fw, fh_cat)
+		ch.pop_in(minf(0.02 * float(order), 0.8))
+		views.append_array(ch.views())
+		_heads.append(ch)
 		order += 1
+		cz += CAT_HEAD_H + SEC_GAP
+		for s in subs.size():
+			var d: Dictionary = subs[s]
+			var pairs: Array = d["pairs"]
+			var locked: bool = bool(d.get("locked", false))
+			var sdom: int = 0
+			for q in pairs:
+				if int((q as Dictionary)["stage"]) == 2:
+					sdom += 1
+			var head := FlatLabel.new()
+			head.setup(Vector2(w, HEAD_H))
+			head.position.z = cz + HEAD_H * 0.5
+			add_child(head)
+			var face_d: Dictionary = d.duplicate()
+			face_d["sub"] = "No disponible" if locked else "Dominadas %d de %d" % [sdom, pairs.size()]
+			face_d["frac"] = -1.0 if (locked or pairs.is_empty()) else float(sdom) / float(pairs.size())
+			head.bake(Cards.label(face_d, fw, fh), fw, fh)
+			head.pop_in(minf(0.02 * float(order), 0.8))
+			views.append_array(head.views())
+			_heads.append(head)
+			cz += HEAD_H
+			var rows: int = ceili(float(pairs.size() * 2) / float(COLS))
+			if rows > 0:
+				cz += HEAD_GAP
+				for k in pairs.size():
+					# Copia con el nombre de la materia, para el aviso de una pareja no dominada
+					var pr: Dictionary = (pairs[k] as Dictionary).duplicate()
+					pr["subject"] = str(d.get("name", ""))
+					var up: bool = int(pr["stage"]) == 2
+					for side in 2:
+						var i: int = k * 2 + side
+						var t := AlbumTile.new()
+						t.setup(_shared, pr["a"] if side == 0 else pr["b"], up, PITCH, pr)
+						var col: int = i % COLS
+						var row: int = floori(float(i) / float(COLS))
+						# Las dos fichas de una pareja quedan juntas y entre parejas hay más aire
+						var cx: float = -w * 0.5 + PITCH + float(col / 2) * (2.0 * PITCH + PAIR_GAP)
+						var x: float = cx + (float(col % 2) - 0.5) * PITCH
+						t.position = Vector3(x, AlbumTile.REST, cz + (float(row) + 0.5) * PITCH)
+						add_child(t)
+						order += 1
+						t.pop_in(minf(0.012 * float(order), 0.8))
+						tiles.append(t)
+				cz += float(rows) * PITCH
+			cz += SEC_GAP
+			order += 1
+		z += th + 0.5
+		if gi < cats.size() - 1:
+			z += TABLE_GAP
 	FaceTex.settle(views)
+
+## Alto de la mesa de una categoría: su cabecera y una sección por materia.
+func _cat_height(subs: Array) -> float:
+	var h: float = CAT_HEAD_H + SEC_GAP
+	for d in subs:
+		var rows: int = ceili(float(((d as Dictionary)["pairs"] as Array).size() * 2) / float(COLS))
+		h += HEAD_H + SEC_GAP
+		if rows > 0:
+			h += HEAD_GAP + float(rows) * PITCH
+	return h
 
 func clear() -> void:
 	for t in tiles:
@@ -115,9 +172,9 @@ func clear() -> void:
 	for h in _heads:
 		(h as Node).queue_free()
 	_heads.clear()
-	if _table != null:
-		_table.queue_free()
-		_table = null
+	for tb in _tables:
+		(tb as Node).queue_free()
+	_tables.clear()
 	_height = 0.0
 
 ## Ancho de la mesa: las fichas de una fila más el aire extra entre parejas.

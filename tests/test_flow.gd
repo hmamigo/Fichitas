@@ -279,6 +279,16 @@ func _run() -> void:
 	check(up_tiles.size() >= 2 and up_tiles.size() < album_tiles.size(), "solo las parejas dominadas están boca arriba")
 	var vb: Vector2 = main.board.album_station.pan_bounds(main.board.album_station.fit_distance())
 	check(vb.y > 0.0, "el álbum es más alto que la pantalla: se recorre con la cámara en vertical")
+	var cats: int = 0
+	for c in Packs.CATEGORIES:
+		for pk in main.packs:
+			if str(pk.get("category", "")) == str(c["id"]):
+				cats += 1
+				break
+	check(main.board.album_station._tables.size() == cats + 1,
+		"el álbum tiene una mesa por categoría y otra para el título (%d categorías)" % cats)
+	check(main.board.album_station._heads.size() == 1 + cats + main.packs.size(),
+		"cada categoría y cada materia tienen su rótulo plano")
 	main._on_album_open((up_tiles[0] as AlbumTile).pair)
 	check(main.ui.fact.visible, "una pareja dominada abre su dato curioso")
 	main._on_back()
