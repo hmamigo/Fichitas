@@ -417,32 +417,6 @@ static func more_face(n: int, px: int) -> Control:
 # ---------- Estación "¿Cómo jugar?" ----------
 # Las caras de la ayuda llevan texto chico: se dibujan al doble (HELP_K), como la victoria.
 
-## Cabecera plana de la ayuda (no se toca): icono, título y una línea de resumen.
-static func help_header(title: String, sub: String, w: int, h: int) -> Control:
-	var k: int = HELP_K
-	var root := _root(w * k, h * k)
-	var m := MarginContainer.new()
-	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		m.add_theme_constant_override("margin_" + side, 10 * k)
-	root.add_child(m)
-	var v := VBoxContainer.new()
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 4 * k)
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	m.add_child(v)
-	var ic := _icon("dialogo", 72 * k, Color.WHITE)
-	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(ic)
-	var inner: int = (w - 24) * k
-	v.add_child(_label(title, 40 * k, UiTheme.BLUE_DARK, true))
-	var sub_l := _label(sub, 27 * k, UiTheme.INK)
-	sub_l.custom_minimum_size.x = inner
-	sub_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sub_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(sub_l)
-	return root
-
 ## Paso de la ayuda: icono, título, explicación de hasta dos líneas y una barra del
 ## color del paso. Es plano: la ayuda solo informa, no se toca.
 static func help_row(title: String, text: String, icon: String, col: Color, w: int, h: int) -> Control:
