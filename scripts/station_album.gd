@@ -18,7 +18,6 @@ const CAT_HEAD_H := 1.3          # rótulo plano de la categoría (no se toca)
 const HEAD_H := 1.2              # alto de la cabecera de cada materia
 const HEAD_GAP := 0.22           # aire entre la cabecera y sus fichas
 const SEC_GAP := 0.5             # aire entre secciones
-const TABLE_GAP := 1.2           # aire entre la mesa del título y las categorías, y entre categorías
 const PX := 133                  # píxeles de la cara horneada por unidad del mundo
 
 # Encuadre de la cámara en esta mesa
@@ -53,12 +52,12 @@ func build(data: Array) -> void:
 	var heights: Array = []
 	var total: float = TITLE_H + 0.5
 	if not cats.is_empty():
-		total += TABLE_GAP
+		total += TileLook.TABLE_GAP
 	for e in cats:
 		var th: float = _cat_height(e["subs"])
 		heights.append(th)
 		total += th + 0.5
-	total += TABLE_GAP * float(maxi(cats.size() - 1, 0))
+	total += TileLook.TABLE_GAP * float(maxi(cats.size() - 1, 0))
 	_height = total
 	var views: Array = []
 	var z: float = -total * 0.5
@@ -75,7 +74,7 @@ func build(data: Array) -> void:
 	title.position.z = z + 0.25 + TITLE_H * 0.5
 	views.append_array(title.views())
 	_heads.append(title)
-	z += TITLE_H + 0.5 + TABLE_GAP
+	z += TITLE_H + 0.5 + TileLook.TABLE_GAP
 	for gi in cats.size():
 		var c: Dictionary = cats[gi]["cat"]
 		var subs: Array = cats[gi]["subs"]
@@ -152,7 +151,7 @@ func build(data: Array) -> void:
 			order += 1
 		z += th + 0.5
 		if gi < cats.size() - 1:
-			z += TABLE_GAP
+			z += TileLook.TABLE_GAP
 	FaceTex.settle(views)
 
 ## Alto de la mesa de una categoría: su cabecera y una sección por materia.

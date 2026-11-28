@@ -12,7 +12,6 @@ const CARD_W := Cards.TILE_W
 const CARD_H := Cards.SUBJECT_H
 const LABEL_H := 1.0           # rótulo plano del grupo (no se toca)
 const GAP := Cards.TILE_GAP
-const TABLE_GAP := 1.5         # entre mesas (el marco sobresale 0,225 por lado)
 const FACE_W := int(CARD_W * Cards.PX)
 const FACE_H := int(CARD_H * Cards.PX)
 const FACE_LABEL_H := int(LABEL_H * Cards.PX)   # LABEL_H × PX
@@ -46,7 +45,7 @@ func build(cards: Array) -> void:
 			(groups[groups.size() - 1]["cards"] as Array).append(d)
 	# Alto de cada mesa: rótulo (si lo hay) + tarjetas + el aire de la mesa
 	var heights: Array = []
-	var total: float = float(groups.size() - 1) * TABLE_GAP
+	var total: float = float(groups.size() - 1) * TileLook.TABLE_GAP
 	for g in groups:
 		var n: int = (g["cards"] as Array).size()
 		var content: float = float(n) * CARD_H + float(maxi(n - 1, 0)) * GAP
@@ -93,7 +92,7 @@ func build(cards: Array) -> void:
 			order += 1
 			views.append_array(p.views())
 			tiles.append(p)
-		z += th + TABLE_GAP
+		z += th + TileLook.TABLE_GAP
 	FaceTex.settle(views)
 
 func clear() -> void:

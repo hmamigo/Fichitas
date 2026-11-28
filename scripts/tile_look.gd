@@ -6,6 +6,11 @@ extends RefCounted
 const GOLD := Color("e9b949")
 const FACE := 0.425   # semiancho de la cara de la ficha del tablero (para el bisel)
 
+## Aire entre dos mesas apiladas en una misma lista (Materias, Álbum). El marco sobresale
+## 0,225 por lado, así que el hueco visible entre marcos es `TABLE_GAP` − 0,45.
+## Es la única constante de separación entre mesas: para juntarlas o separarlas, se toca acá.
+const TABLE_GAP := 1.5
+
 static var _back: ImageTexture
 static var _bezel: ImageTexture
 
