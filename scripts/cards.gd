@@ -17,6 +17,16 @@ const TILE_GAP := 0.2 #0.16     # separación entre losetas de una misma mesa
 const ACTION_H := 1.0           # alto de las acciones (menú y paso de modo)
 const SUBJECT_H := 1.5 #1.75         # alto de las tarjetas de materia
 
+# Resolución de las caras horneadas con texto chico (victoria y ayuda): se dibujan al doble.
+# Las medidas de diseño van en píxeles base y la textura mide K veces más.
+const WIN_K := 2
+const HELP_K := 2
+
+# Colores propios de las caras (el resto sale de `UiTheme`).
+const BADGE_BG := UiTheme.CREAM          # fondo de la insignia del icono de una materia
+const BAR_FILL := Color("f0b232")        # relleno de la barra de progreso de las materias
+const MORE_BG := Color("fff7e3")         # cara de la ficha resumen "+N"
+
 # ---------- Calibración manual ----------
 # Todas las medidas de diseño en píxeles base (128 px = 1 unidad del mundo). Cambiá un valor
 # aquí y se aplica a todas las caras de ese tipo; no hay que buscar números dentro de las funciones.
@@ -39,9 +49,10 @@ const SUBJECT_GAP := 32 #14         # insignia <-> texto
 const SUBJECT_TEXT_SEP := -10 #3     # entre líneas de texto
 const SUBJECT_BADGE := 76       # lado de la insignia del icono
 const SUBJECT_BADGE_ICON := 60 #48
-const SUBJECT_TEXT_RESERVED := 130.0   # ancho que quitan la insignia y los márgenes al título
 const SUBJECT_TITLE_MIN := 22
 const SUBJECT_BAR_H := 14
+const SUBJECT_BAR_GAP := 8              # hueco visible entre el último texto y la barra
+const SUBJECT_BAR_AT_BOTTOM := true     # true: la barra se pega al borde inferior; false: justo bajo el texto
 
 # Rótulo plano (cabeceras de mesa): se escala con el alto (`sc` = h / 128).
 const LABEL_PAD_X := 30 #8
@@ -156,7 +167,7 @@ static func _bar(h: float, radius: int, col: Color, frac: float) -> Control:
 		bar.add_child(fill)
 	return bar
 
-## Tarjeta de una materia, con el mismo contenido que la de la pantalla 2D.
+## Tarjeta de una materia: insignia con el icono a la izquierda y el texto a la derecha.
 static func subject(d: Dictionary, w: int, h: int) -> Control:
 	var locked: bool = bool(d.get("locked", false))
 	var col: Color = d["color"]
@@ -171,35 +182,48 @@ static func subject(d: Dictionary, w: int, h: int) -> Control:
 	row.add_theme_constant_override("separation", SUBJECT_GAP)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	m.add_child(row)
-	# El icono grande a la izquierda deja espacio horizontal para el progreso.
+	row.add_child(_subject_badge(d, col, ink))
+	row.add_child(_subject_texts(d, ink, locked, w))
+	if locked:
+		var lk := _icon("lock", 34, UiTheme.INK)
+		lk.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 14)
+		root.add_child(lk)
+	return root
+
+## Insignia de una materia: el icono (o su nombre, si no tiene) en un cuadrado crema con filo.
+static func _subject_badge(d: Dictionary, col: Color, ink: Color) -> PanelContainer:
 	var badge := PanelContainer.new()
 	badge.custom_minimum_size = Vector2(SUBJECT_BADGE, SUBJECT_BADGE)
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bs := StyleBoxFlat.new()
-	bs.bg_color = Color("fffdf7")
+	bs.bg_color = BADGE_BG
 	bs.set_corner_radius_all(24)
 	bs.border_color = col.darkened(0.14)
 	bs.set_border_width_all(3)
 	bs.set_content_margin_all(4)
 	badge.add_theme_stylebox_override("panel", bs)
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var icon_name: String = str(d.get("icon", ""))
 	if icon_name != "":
 		badge.add_child(_icon(icon_name, SUBJECT_BADGE_ICON, ink))
 	else:
 		badge.add_child(_label(str(d["name"]), UiTheme.T_WIN - 8, ink, true))
-	row.add_child(badge)
+	return badge
+
+## Columna de texto de una materia: nombre, subtítulo, detalles ("Dominadas…", "por repasar")
+## y, al final, la barra de progreso.
+static func _subject_texts(d: Dictionary, ink: Color, locked: bool, w: int) -> VBoxContainer:
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", SUBJECT_TEXT_SEP)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(v)
 	var name_txt: String = str(d["name"])
-	# El icono y sus márgenes dejan este ancho; el nombre se encoge y, si aun así no
-	# cabe (paquetes externos largos), se corta con elipsis en vez de a media palabra.
-	var avail: float = float(w) - SUBJECT_TEXT_RESERVED
+	# Lo que dejan los márgenes, la insignia y su separación: se calcula con las constantes, así
+	# cambiar la calibración no desajusta el título. Si aun así no cabe (paquetes externos largos),
+	# el nombre se encoge y, en último caso, se corta con elipsis en vez de a media palabra.
+	var avail: float = float(w - SUBJECT_PAD_X * 2 - SUBJECT_GAP - SUBJECT_BADGE)
 	var tsize: int = UiTheme.fit_font_size(name_txt, UiTheme.title_font(), UiTheme.T_NAME - 6, SUBJECT_TITLE_MIN, avail)
 	var title := _label(name_txt, tsize, ink, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -208,36 +232,44 @@ static func subject(d: Dictionary, w: int, h: int) -> Control:
 	var subtitle := _label(str(d.get("sub", "")), UiTheme.T_SMALL, ink)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	v.add_child(subtitle)
-	# Barra de progreso de niveles
-	var frac: float = float(d.get("frac", -1.0))
-	if frac >= 0.0 and not locked:
-		var bar := ProgressBar.new()
-		bar.show_percentage = false
-		bar.min_value = 0.0
-		bar.max_value = 1.0
-		bar.value = frac
-		bar.custom_minimum_size = Vector2(0, SUBJECT_BAR_H)
-		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var track := StyleBoxFlat.new()
-		track.bg_color = Color(1, 1, 1, 0.65)
-		track.set_corner_radius_all(7)
-		var fill := StyleBoxFlat.new()
-		fill.bg_color = Color("f0b232")
-		fill.set_corner_radius_all(7)
-		bar.add_theme_stylebox_override("background", track)
-		bar.add_theme_stylebox_override("fill", fill)
-		v.add_child(bar)
 	for key in ["sub2", "sub3"]:
 		var txt: String = str(d.get(key, ""))
 		if txt != "":
 			var detail := _label(txt, UiTheme.T_TINY, ink if key == "sub2" else UiTheme.BLUE_DARK)
 			detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			v.add_child(detail)
-	if locked:
-		var lk := _icon("lock", 34, UiTheme.INK)
-		lk.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 14)
-		root.add_child(lk)
-	return root
+	var frac: float = float(d.get("frac", -1.0))
+	if frac >= 0.0 and not locked:
+		# Hueco sobre la barra. Con separación negativa entre líneas (SUBJECT_TEXT_SEP < 0) hay que
+		# compensarla: el hueco visible es alto + 2 × separación. Si SUBJECT_BAR_AT_BOTTOM, el hueco
+		# se estira y empuja la barra al borde inferior de la tarjeta.
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(0, maxf(float(SUBJECT_BAR_GAP - 2 * SUBJECT_TEXT_SEP), 0.0))
+		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if SUBJECT_BAR_AT_BOTTOM:
+			gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		v.add_child(gap)
+		v.add_child(_subject_bar(frac))
+	return v
+
+## Barra de progreso de niveles de una materia (pista clara y relleno dorado).
+static func _subject_bar(frac: float) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.min_value = 0.0
+	bar.max_value = 1.0
+	bar.value = frac
+	bar.custom_minimum_size = Vector2(0, SUBJECT_BAR_H)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(1, 1, 1, 0.65)
+	track.set_corner_radius_all(7)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = BAR_FILL
+	fill.set_corner_radius_all(7)
+	bar.add_theme_stylebox_override("background", track)
+	bar.add_theme_stylebox_override("fill", fill)
+	return bar
 
 ## Rótulo plano (no se toca): icono, título, una línea y, debajo, una barra de color o de
 ## progreso (`frac` entre 0 y 1). Fondo transparente: se pinta directo sobre la mesa.
@@ -333,7 +365,6 @@ static func action(title: String, sub: String, icon: String, dot: bool, bg: Colo
 # Las caras de la victoria se dibujan al doble de resolución (WIN_K): llevan
 # icono y texto. Las medidas de diseño (`w`, `h`...)
 # van en píxeles base (128 por unidad del mundo); la textura mide WIN_K veces más.
-const WIN_K := 2
 
 static func _wrap(l: Label, width: int) -> Label:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -367,9 +398,9 @@ static func win_header(title: String, msg: String, w: int, h: int) -> Control:
 ## ficha más del álbum (cuerpo dorado y bisel), así que solo pinta la crema y el número.
 static func more_face(n: int, px: int) -> Control:
 	var root := _root(px, px)
-	_bg(root, Color("fff7e3"))
+	_bg(root, MORE_BG)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("fff7e3")
+	sb.bg_color = MORE_BG
 	sb.set_corner_radius_all(maxi(int(float(px) * 0.08), 8))
 	sb.set_content_margin_all(maxi(int(float(px) * 0.04), 4))
 	sb.set_border_width_all(maxi(int(float(px) * 0.02), 3))
@@ -385,7 +416,6 @@ static func more_face(n: int, px: int) -> Control:
 
 # ---------- Estación "¿Cómo jugar?" ----------
 # Las caras de la ayuda llevan texto chico: se dibujan al doble (HELP_K), como la victoria.
-const HELP_K := 2
 
 ## Cabecera plana de la ayuda (no se toca): icono, título y una línea de resumen.
 static func help_header(title: String, sub: String, w: int, h: int) -> Control:
