@@ -35,7 +35,7 @@ Todo ocurre sobre el **mismo suelo de cubos de colores**. No se cambia de pantal
 - Las estaciones están en **fila horizontal** (ayuda −51, álbum −41, menú −31, materias −21, temas −15, modo −9, tablero 0, victoria +10; entre materias, temas y modo hay 6, como ya había entre materias y modo) y la cámara se mueve en horizontal entre ellas. El tablero ancho (hasta ±5,5) no debe tocar la mesa del modo: si se mueve una estación, revisar el vuelo en pantalla ancha.
 - El paso **modo** ("¿Cómo quieres jugar?") va entre materias y tablero: el jugador elige Memoria o Asociación recién cuando ya eligió qué practicar. El menú principal no cambia modos.
 - El álbum de datos curiosos es una estación 3D como Materias: una mesa por categoría (Peques, Exploradores y Nerds, con su rótulo plano y el marco de su color), cada una con las fichas iguales a las del juego y la cámara moviéndose en vertical. La cámara debe estar algo más alejada que en otras estaciones.
-- "Nivel completado" es una **estación 3D** a la derecha del tablero (una mesa con cabecera, las fichas de las parejas como las del álbum y un botón), a la que se llega solo moviendo la cámara.
+- "Nivel completado" es una **estación 3D** a la derecha del tablero: mesa tipo sección de álbum (cabecera plana, rótulo con dominadas/barra, todas las parejas del nivel boca arriba o abajo, y botón de seguir), recorrible en vertical. Se llega solo moviendo la cámara.
 - Materias son **varias mesas** (una por grupo), no una columna única; el usuario hace zoom y recorre la lista a mano, igual que en el tablero.
 - La cámara **no rota libremente**: solo zoom y desplazamiento. La inclinación es **una sola** (`Board.TILT`, en radianes) para todas las estaciones: las mesas no tienen su propio `TILT`, porque el vuelo entre estaciones interpola el ángulo y dos valores distintos harían que la cámara se incline a mitad de camino (`test_flow` lo comprueba).
 - El fondo de cubos va algo alejado, y el menú un poco más abajo, no pegado al logo.
@@ -64,7 +64,7 @@ Todo ocurre sobre el **mismo suelo de cubos de colores**. No se cambia de pantal
 - **El tablero se limpia al llegar**: `Board._arrive()` retira las fichas recién al terminar el vuelo (si la estación destino no es la partida), así el mundo no se vacía antes de que la cámara se vaya. No hay que llamar `board.stop()` al salir de una estación.
 - **Contador de parejas**: la franja del título del tablero muestra "Nivel 2 · Memoria · 1 de 3". Se actualiza una vez por pareja (`Board.set_progress` + `FlatLabel.update`), no en cada frame.
 - **Álbum legible**: una mesa por categoría (Peques, Exploradores, Nerds), como en Materias, con su cabecera plana y el marco de su color; dentro, una sección por materia. Las dos fichas de una pareja van juntas y entre parejas hay más aire (`PAIR_GAP`). Tocar una pareja no dominada avisa en qué materia jugarla.
-- **Victoria con muchas parejas**: las parejas se muestran como en el álbum (las dos fichas juntas, boca arriba si están dominadas y boca abajo si no), de dos parejas por fila. Entran hasta 6 parejas (`main.WIN_DOMS`, 12 fichas) y el resto se resume en una ficha "+N"; así la mesa se mantiene dentro del encuadre. Son las mismas fichas 3D del álbum (`AlbumTile`) y el alto de la cuadrícula se mide con las fichas dibujadas, no con el total. La cabecera se ajusta al largo del mensaje (`HEAD_H`/`HEAD_H_LONG`) y el botón es más bajo que una loseta (`BTN_H`) para no competir con las fichas.
+- **Victoria**: la mesa se arma como una sección del álbum (`StationWin` + `StationAlbum` para la cuadrícula): cabecera plana, botón de seguir, rótulo con "Dominadas X de Y" y barra, y todas las parejas del nivel (dos fichas juntas, boca arriba si dominadas, boca abajo si no). Se recorre en vertical como las listas y empieza por arriba. La cabecera se ajusta al largo del mensaje (`HEAD_H`/`HEAD_H_LONG`) y el botón es más bajo que una loseta (`BTN_H`) para no competir con las fichas.
 - **Menú sin ruido**: el lema va plano con halo (nunca en una pastilla, que parecería un botón) y no hay pie 2D. La capa 2D del menú solo lleva el logo, el título y la pastilla de Sonido/Vibración.
 
 ## Flujo de pantallas y estados
@@ -73,13 +73,13 @@ Todo ocurre sobre el **mismo suelo de cubos de colores**. No se cambia de pantal
 
 | Estado | Estación / capa | Qué se ve | Se llega desde |
 |---|---|---|---|
-| `MENU` | `StationMenu` (x = -25) | Logo, lema plano y pastilla con Sonido/Vibración (2D) y, en la mesa, el rótulo "Menú principal" y cuatro losetas (Materias, Recorrido general, Cómo jugar, Álbum). | Arranque, "Atrás". |
-| `SUBJECTS` | `StationSubjects` (x = -15) | Una mesa por grupo (Para todos, Peques, Exploradores, Nerds, Más), cada una con su rótulo plano arriba y el marco de su color; las losetas son las materias, Recorrido general y Repaso. Recuerda desplazamiento y zoom. | Jugar, "Atrás" desde modo/juego. |
+| `MENU` | `StationMenu` (x = -31) | Logo, lema plano y pastilla con Sonido/Vibración (2D) y, en la mesa, el rótulo "Menú principal" y cuatro losetas (Materias, Recorrido general, Cómo jugar, Álbum). | Arranque, "Atrás". |
+| `SUBJECTS` | `StationSubjects` (x = -21) | Una mesa por grupo (Para todos, Peques, Exploradores, Nerds, Más), cada una con su rótulo plano arriba y el marco de su color; las losetas son las materias, Recorrido general y Repaso. Recuerda desplazamiento y zoom. | Jugar, "Atrás" desde modo/juego. |
 | `MODE` | `StationMode` (x = -9) | Rótulo "¿Cómo quieres jugar?" (con la sesión) y las losetas Memoria y Asociación. | Tocar materia, recorrido general o repaso. |
 | `GAME` | Tablero (x = 0) | Fichas sobre su mesa, con el título de la partida (materia, nivel y modo) y el avance "N de M" en una franja plana arriba; la capa 2D solo tiene "Atrás". | Tocar una loseta de modo o "Siguiente nivel". |
-| `WIN` | `StationWin` (x = +10) | Cabecera con trofeo y fichas de las parejas (las mismas del álbum; hasta 12 y "+N") y la loseta "Siguiente nivel". | Al emparejar todo. |
-| `ALBUM` | `StationAlbum` (x = -35) | Rótulo "Álbum" y una mesa por categoría (Peques, Exploradores, Nerds, con su rótulo plano y su marco), cada una con una sección por materia y sus parejas (las dos fichas juntas) y dato curioso. Recuerda desplazamiento y zoom. | Loseta Álbum. |
-| `HELP` | `StationHelp` (x = -45) | Tres mesas como Materias y Álbum: "¿Cómo se juega?" (elegir qué practicar y el modo), "Los dos modos" (Memoria y Asociación, cada una con su demo de 4 fichas y pie de texto) y "En la mesa" (recorrer y sumar niveles). Seis pasos numerados en rótulos planos. Solo informa; se recorre como Materias (paneo vertical, zoom y recuerda dónde quedó). | Loseta Cómo jugar. |
+| `WIN` | `StationWin` (x = +10) | Mesa como una sección del álbum: cabecera plana, rótulo con "Dominadas X de Y", todas las parejas del nivel (boca arriba si dominadas, boca abajo si no) y la loseta "Siguiente nivel". Se recorre en vertical como las listas. | Al emparejar todo. |
+| `ALBUM` | `StationAlbum` (x = -41) | Rótulo "Álbum" y una mesa por categoría (Peques, Exploradores, Nerds, con su rótulo plano y su marco), cada una con una sección por materia y sus parejas (las dos fichas juntas) y dato curioso. Recuerda desplazamiento y zoom. | Loseta Álbum. |
+| `HELP` | `StationHelp` (x = -51) | Tres mesas como Materias y Álbum: "¿Cómo se juega?" (elegir qué practicar y el modo), "Los dos modos" (Memoria y Asociación, cada una con su demo de 4 fichas y pie de texto) y "En la mesa" (recorrer y sumar niveles). Seis pasos numerados en rótulos planos. Solo informa; se recorre como Materias (paneo vertical, zoom y recuerda dónde quedó). | Loseta Cómo jugar. |
 
 - Elegir una materia, el recorrido general o el repaso **no** reparte fichas: `_prepare()` deja la sesión lista y `_go_mode()` viaja a `MODE`. La partida arranca recién en `_on_mode_chosen()`.
 - "Siguiente nivel" (`_on_next()`) prepara el nivel siguiente y entra directo al tablero, sin volver a preguntar el modo.
@@ -138,6 +138,7 @@ Cada materia vive en `packs/<id>/pack.json`:
 ## Cómo trabajar
 
 - Cambios pequeños y verificables. Después de cada cambio visual, el autor prueba en su móvil Android, así que explicá qué debería verse distinto.
+- Para calibrar a ojo un número espacial, usá el **taller de ajuste** (más abajo) en vez de editar, exportar y mirar el móvil.
 - Cuidar el rendimiento en móviles modestos: pocas luces, pocas sombras, materiales simples, instanciar con `MultiMesh` cuando haya muchos cubos iguales.
 - Mantener el código simple y legible. No agregar dependencias ni plugins sin motivo.
 - No tocar la carpeta `.godot/` ni archivos generados.
@@ -148,7 +149,7 @@ Cada materia vive en `packs/<id>/pack.json`:
 
 ```
 Fichitas/
-├── scenes/            main.tscn: la única escena; el resto se arma por código
+├── scenes/            main.tscn (el juego) y dev_taller.tscn (taller de ajuste, solo desarrollo); el resto se arma por código
 ├── scripts/           mundo 3D, interfaz, contenido, progreso y utilidades
 ├── tests/             pruebas sin ventana y capturas
 ├── packs/             paquetes oficiales: index.json + una carpeta por materia
@@ -173,7 +174,7 @@ Fichitas/
 | `station_subjects.gd` | Mesas de materias por grupo, con recorrido general y repaso. |
 | `flat_label.gd` | Rótulo plano 3D (no se toca) pintado sobre la mesa; su contenido lo dibuja `Cards.label`. `FlatLabel.make()` lo crea ya horneado y `update()` cambia el contenido sin parpadeo (doble búfer). |
 | `station_mode.gd` | Paso "¿Cómo quieres jugar?": rótulo con la sesión y las losetas Memoria y Asociación. |
-| `station_win.gd` | Mesa de nivel completado: cabecera plana, fichas del álbum y la loseta de seguir. |
+| `station_win.gd` | Mesa de nivel completado: cabecera plana, rótulo de sesión, todas las parejas del nivel como en el álbum y la loseta de seguir; desplazamiento vertical. |
 | `station_album.gd` | Mesas del álbum: rótulo, una mesa por categoría (cabecera plana y marco de su color), secciones por materia y parejas en fichas. |
 | `station_help.gd` | Mesas de la ayuda: tres secciones con cabecera plana y marco de color, seis pasos y dos demos con pie; no se toca nada. |
 | `album_tile.gd` | Ficha del álbum (boca arriba si la pareja está dominada). |
@@ -192,6 +193,36 @@ Fichitas/
 | `pack_import.gd` | Importa `.zip` externos con validación estricta. |
 | `cam_view.gd` | Geometría de la vista: qué entra en pantalla y a qué distancia. |
 | `floor_cubes.gd` | Suelo de cubos de colores, dos tamaños y distinta profundidad, en un solo `MultiMesh` de cajas simples. |
+| `dev_taller.gd` | Taller de ajuste (solo desarrollo): contenido de mentira, botones de estación y panel de perillas. No se exporta. |
+| `dev_knobs.gd` | Tabla de perillas del taller: rango, lectura, escritura y qué refrescar de cada número ajustable. |
+
+## Taller de ajuste (solo desarrollo)
+
+Los números espaciales (encuadre de cámara, tamaño de mesas y losetas, suelo de cubos) se
+calibran **mirando**, no editando, exportando y mirando el móvil. Para eso está
+`scenes/dev_taller.tscn`:
+
+```bash
+godot --path . scenes/dev_taller.tscn                     # empieza en el menú
+godot --path . scenes/dev_taller.tscn -- --station=album  # empieza en otra estación
+```
+
+- Levanta el `Board` real con los paquetes oficiales como contenido de mentira y botones
+  para saltar entre estaciones (menú, materias, temas, modo, tablero, álbum, ayuda, victoria).
+- El panel de perillas vive en `scripts/dev_knobs.gd`. Cada perilla declara su rango y sus
+  funciones de lectura/escritura. El grupo decide qué refrescar: `cam` (la cámara relee el
+  valor en cada cuadro), `layout` (vuelve a construir la estación y rehornea las caras) y
+  `floor` (regenera los cubos).
+- **Imprimir valores** deja en la consola y en el portapapeles las declaraciones listas para
+  pegar, agrupadas por archivo (`static var TILT := 0.35` bajo `# board.gd`). El ajuste se
+  guarda en `user://tuning.json` y se vuelve a aplicar al abrir el taller.
+- El juego usa siempre los valores de fábrica: el taller solo los cambia en su propio
+  proceso. Para fijar un ajuste hay que pegarlo en el código.
+- El panel y la escena solo existen en compilaciones de desarrollo (`OS.is_debug_build()`)
+  y `main.tscn` no los referencia, así que no llegan al APK.
+- **Regla**: los números calibrables son `static var`, no `const` (si no, no se pueden
+  cambiar en caliente). Para agregar una perilla alcanza con sumar un diccionario en
+  `DevKnobs.all()`; no hay que tocar el panel.
 
 ## Pruebas
 
@@ -207,6 +238,7 @@ godot --headless --path . --script res://tests/test_review.gd
 godot --headless --path . --script res://tests/test_packs.gd
 godot --headless --path . --script res://tests/test_floor.gd
 godot --headless --path . --script res://tests/test_ui_menu.gd
+godot --headless --path . --script res://tests/test_tuning.gd
 ```
 
 | Prueba | Qué cubre |
@@ -220,6 +252,7 @@ godot --headless --path . --script res://tests/test_ui_menu.gd
 | `test_packs` | Importación de paquetes externos: validación, imágenes, reemplazo y borrado. |
 | `test_floor` | Suelo de cubos: presupuesto de instancias, solo cubos medianos y grandes, relieve ya pegado a la mesa sin tocarla, cubos más profundos lejos, distancia vertical y plano lejano. En headless Godot no guarda las transformaciones del `MultiMesh`, así que la prueba lee los datos propios del suelo (`_cells`, `_heights`); el aspecto se revisa con capturas. |
 | `test_ui_menu` | Estado visible de sonido y vibración; sus etiquetas cambian al activarlos o desactivarlos. |
+| `test_tuning` | Perillas del taller: claves únicas, cada clave existe como `static var` en su script (así se puede buscar) y escribir un valor lo devuelve igual, sin recortes. |
 
 - Al agregar un script con `class_name`, ejecutar una vez `godot --headless --path . --import` para actualizar la caché de clases (`.godot/global_script_class_cache.cfg`); si no, Godot falla con "Could not resolve external class member".
 - `tests/_shot.gd` guarda capturas en `/tmp/opencode/m_*.png` y necesita pantalla (`DISPLAY`), así que no corre en headless. No es una prueba.

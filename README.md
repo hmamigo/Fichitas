@@ -30,7 +30,7 @@ El álbum de datos curiosos se abre como una loseta más del menú.
 - Materias y Álbum recuerdan dónde estabas: al volver seguís con el mismo desplazamiento y zoom.
 - La primera vez que abrís una lista larga, un aviso explica cómo recorrerla y acercarla.
 - En el álbum, las dos fichas de una pareja van juntas; si tocás una que todavía no dominás, te dice en qué materia jugarla.
-- Al ganar un nivel con muchas parejas, la victoria muestra hasta 12 fichas (seis parejas, las mismas del álbum) y resume el resto en una ficha "+N".
+- Al ganar, la victoria muestra todas las parejas del nivel como en el álbum (boca arriba si están dominadas, boca abajo si no), con "Dominadas X de Y"; la mesa se recorre en vertical.
 
 ## Un solo mundo, varias estaciones
 
@@ -42,7 +42,7 @@ No hay pantallas 2D que se cambian. Todo ocurre sobre el mismo suelo de cubos de
 | **Materias** | Una mesa por grupo (Para todos, Peques, Exploradores, Nerds y Más), cada una con su color. Se hace zoom y se recorre a mano, igual que en el tablero; la vista recuerda dónde quedaste. |
 | **Modo** | Paso "¿Cómo quieres jugar?": dos losetas grandes, Memoria y Asociación. La partida empieza al tocar una. |
 | **Tablero** | La partida, con su título (materia, nivel y modo) y el avance ("1 de 3") sobre la mesa. La cámara baja hasta la posición de juego. |
-| **Nivel completado** | Una mesa a la derecha del tablero, con el trofeo, las parejas del nivel (hasta 6 parejas, con las mismas fichas del álbum, boca abajo las no dominadas, y "+N") y el botón de seguir. |
+| **Nivel completado** | Mesa a la derecha del tablero, estilo álbum: cabecera, "Dominadas X de Y", todas las parejas del nivel y el botón de seguir; se recorre en vertical. |
 | **Álbum de datos curiosos** | Fichas iguales a las del juego, con cada pareja agrupada y la cámara moviéndose en vertical. |
 | **Cómo jugar** | Una mesa a la izquierda del álbum con cinco pasos (elegir, Memoria, Asociación, desplazar y acercar, sumar niveles) en rótulos planos, y una demo animada de cada modo con su pie de texto. |
 
