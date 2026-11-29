@@ -153,13 +153,13 @@ Fichitas/
 ├── scripts/           mundo 3D, interfaz, contenido, progreso y utilidades
 ├── tests/             pruebas sin ventana y capturas
 ├── packs/             paquetes oficiales: index.json + una carpeta por materia
-├── assets/            iconos (SVG de línea en icons/, PNG a color en emoji/), shaders del fondo y licencias de terceros
+├── assets/            iconos (SVG de línea en icons/, PNG a color en emoji/), icono del juego (icon/), shaders del fondo y licencias de terceros
 ├── fonts/             Nunito y Baloo 2 (OFL), empaquetadas en el juego
 ├── addons/godot_ai/   plugin de editor y ayudante de depuración (MCP); no es jugabilidad
-├── tools/             utilidades sueltas del autor
+├── tools/             utilidades del autor (make_icon.py y render_icon.gd regeneran el icono del juego)
 ├── project.godot      Compatibility, 960×1707 vertical, escena principal
 ├── export_presets.cfg preset Android (no se versiona: puede llevar contraseñas)
-├── icon.svg
+├── icon.svg           icono del juego (dos fichas con estrella sobre el mosaico de cubos)
 ├── AGENTS.md
 └── README.md
 ```
