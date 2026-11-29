@@ -10,21 +10,21 @@ const STEP := 1.0         # lado de la celda mediana
 const SIDE := 0.9         # lado del cubo mediano: la rendija es el 10 % de la celda
 const P_LARGE := 0.30     # probabilidad de que un bloque 2×2 sea un solo cubo grande
 # Distancia vertical entre las mesas y el suelo: los cubos apoyan SINK más abajo que las mesas,
-# así las mesas se ven flotando sobre el fondo.
-const SINK := 4 # 1.9
-const GROUND_Y := -0.455 - SINK   # plano del suelo (Board dibuja ahí el plano lejano)
-const BASE_Y := -0.60 - SINK      # base de todos los cubos
-const TOP_MIN := -0.43 - SINK     # cima más baja: justo sobre el plano del suelo
+# así las mesas se ven flotando sobre el fondo. `set_sink()` recalcula las alturas derivadas.
+static var SINK := 4.0
+static var GROUND_Y := -0.455 - SINK   # plano del suelo (Board dibuja ahí el plano lejano)
+static var BASE_Y := -0.60 - SINK      # base de todos los cubos
+static var TOP_MIN := -0.43 - SINK     # cima más baja: justo sobre el plano del suelo
 # Profundidad. La altura de un cubo es TOP_MIN - BASE_Y + (NEAR_RISE + FAR_RISE · lejanía) · n,
 # con n = u^DEPTH_POW (u al azar en 0-1: muchos cubos bajos y pocos altos). NEAR_RISE es lo que
 # varían los cubos pegados a la mesa: con el tablero casi cenital solo se ve esa franja, así que
 # tiene que haber relieve ya ahí, pero la cima más alta (TOP_MIN + NEAR_RISE·1,35) queda bajo la mesa.
-const NEAR_RISE := 0.80
-const FAR_RISE := 2.2     # lo que se suma, lejos de la mesa, a los cubos más profundos
-const DEPTH_POW := 1.6
-const RISE_START := 1.2   # distancia a la mesa desde la que empieza a crecer FAR_RISE
-const RISE_END := 7.0     # a partir de esta distancia ya no cambia ni la altura ni el color
-const CLEAR_MARGIN := 0.4 # margen de las mesas (el hueco real de cada una más este margen)
+static var NEAR_RISE := 0.80
+static var FAR_RISE := 2.2     # lo que se suma, lejos de la mesa, a los cubos más profundos
+static var DEPTH_POW := 1.6
+static var RISE_START := 1.2   # distancia a la mesa desde la que empieza a crecer FAR_RISE
+static var RISE_END := 7.0     # a partir de esta distancia ya no cambia ni la altura ni el color
+static var CLEAR_MARGIN := 0.4 # margen de las mesas (el hueco real de cada una más este margen)
 # Cobertura en UNIDADES DEL MUNDO. Debe cubrir lo que ve la cámara en las siete estaciones
 # (Board: ayuda en -45, álbum en -35, menú en -25, materias en -15, modo en -9, tablero en 0,
 # victoria en +10) también
@@ -40,9 +40,9 @@ const Z_NEAR := 38
 # Perspectiva atmosférica: todos los cubos se mezclan con el color de la niebla del tablero
 # (Board.FOG_COLOR), así el fondo no compite con los colores de las fichas. 0 = sin mezcla.
 const FADE_COLOR := Color("b9d2ee")
-const FADE := 0.50
-const NEAR_PALE := 0.18   # junto a la mesa, un poco más pálidos (mandan los colores de las fichas)
-const TALL_LIGHT := 0.22  # cuanto más alto, más claro: así la profundidad también se ve desde arriba
+static var FADE := 0.50
+static var NEAR_PALE := 0.18   # junto a la mesa, un poco más pálidos (mandan los colores de las fichas)
+static var TALL_LIGHT := 0.22  # cuanto más alto, más claro: así la profundidad también se ve desde arriba
 const SEED := 20261112
 const PALETTE: Array[Color] = [
 	Color("ffc629"), Color("42cd84"), Color("4a8ff5"), Color("ff7a6b"),
@@ -76,6 +76,19 @@ func _ready() -> void:
 	add_child(mmi)
 	_grow_clears()
 	_regen()
+
+## Ajusta la distancia vertical entre las mesas y el suelo y recalcula las alturas derivadas.
+## El dibujo se refresca aparte con `refresh()` (el taller lo hace al soltar la perilla).
+static func set_sink(v: float) -> void:
+	SINK = v
+	GROUND_Y = -0.455 - v
+	BASE_Y = -0.60 - v
+	TOP_MIN = -0.43 - v
+
+## Vuelve a dibujar los cubos con los valores de ajuste actuales (taller de desarrollo).
+func refresh() -> void:
+	if mmi != null:
+		_regen()
 
 ## Genera los cubos para la profundidad actual y deja el MultiMesh listo.
 func _regen() -> void:

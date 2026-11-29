@@ -8,28 +8,37 @@ extends Node3D
 signal chosen(mode: String)
 signal sfx(name: String)
 
-const CARD_W := Cards.TILE_W
-const CARD_H := Cards.ACTION_H
-const GAP := Cards.TILE_GAP
-const FACE_W := int(CARD_W * Cards.PX)
-const FACE_H := int(CARD_H * Cards.PX)
+# Patrón de las losetas: se relee de `Cards` en cada `build()` para poder ajustarlo en vivo.
+var CARD_W: float = Cards.TILE_W
+var CARD_H: float = Cards.ACTION_H
+var GAP: float = Cards.TILE_GAP
+var FACE_W: int = int(CARD_W * Cards.PX)
+var FACE_H: int = int(CARD_H * Cards.PX)
 
 # Encuadre de la cámara en esta mesa: las dos losetas, sin que toquen los bordes.
-const FIT_PAD_W := 2.6         # aire a los lados (la mesa completa mide 4,5 de ancho)
-const FIT_PAD_H := 2.0         # aire arriba y abajo
+static var FIT_PAD_W := 2.6         # aire a los lados (la mesa completa mide 4,5 de ancho)
+static var FIT_PAD_H := 2.0         # aire arriba y abajo
 
-const LABEL_H := 1.0           # rótulo plano con el título (no se toca)
+static var LABEL_H := 1.0           # rótulo plano con el título (no se toca)
 
 var tiles: Array = []
 var labels: Array = []
 var _table: Node3D
 var _height: float = 0.0
 
+func _sync_pattern() -> void:
+	CARD_W = Cards.TILE_W
+	CARD_H = Cards.ACTION_H
+	GAP = Cards.TILE_GAP
+	FACE_W = int(CARD_W * Cards.PX)
+	FACE_H = int(CARD_H * Cards.PX)
+
 ## `last_mode` queda disponible para el día que se quiera destacar el último modo,
 ## pero tocar una loseta ya elige y arranca: por eso no se marca ninguna como activa.
 ## `title`: {name, sub, icon, color, ink} del rótulo que va arriba de las dos losetas (opcional).
 func build(last_mode: String = "mem", title: Dictionary = {}) -> void:
 	clear()
+	_sync_pattern()
 	var defs: Array = [
 		{"key": "mem", "title": "Memoria", "sub": "Fichas boca abajo",
 			"icon": "cerebro", "bg": UiTheme.LAVENDER, "ink": UiTheme.INK},

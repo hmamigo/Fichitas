@@ -16,7 +16,6 @@ var cur_level: int = 1
 var cur_last: bool = false
 var cur_review: bool = false
 var cur_pairs: Array = []
-var stage_before: Dictionary = {}
 var _pack_dialog: FileDialog
 # Sesión preparada para el paso "¿Cómo quieres jugar?".
 var _pending_pairs: Array = []
@@ -384,6 +383,14 @@ func _session_look() -> Dictionary:
 		return {"icon": "brujula", "color": Color("9cc8ff")}
 	return {"icon": UiTheme.pack_icon(cur_sid), "color": UiTheme.pack_color(cur_sid)}
 
+## Nombre de la sesión actual: la materia, el recorrido general o el repaso.
+func _session_name() -> String:
+	if cur_review:
+		return "Repaso"
+	if cur_sid == "":
+		return "Recorrido general"
+	return str(_pack(cur_sid)["name"])
+
 ## Rótulo plano que va sobre una mesa: lo que antes decía la barra superior 2D.
 func _title_data(name: String, sub: String) -> Dictionary:
 	var look: Dictionary = _session_look()
@@ -428,14 +435,11 @@ func _play_review() -> void:
 
 func _start(pairs: Array, label: String) -> void:
 	cur_pairs = pairs
-	stage_before.clear()
-	for pr in pairs:
-		stage_before[pr["id"]] = Progress.pair_stage(pr["id"])
 	var from_win: bool = state == S.WIN
 	state = S.GAME
 	board.mode = str(Progress.data["mode"])
 	var mode_name: String = "Memoria" if board.mode == "mem" else "Asociación"
-	var tname: String = "Repaso" if cur_review else ("Recorrido general" if cur_sid == "" else str(_pack(cur_sid)["name"]))
+	var tname: String = _session_name()
 	var tsub: String = "%d parejas · %s" % [pairs.size(), mode_name] if cur_review else "Nivel %d · %s" % [cur_level, mode_name]
 	board.set_title(_title_data(tname, tsub))   # va en la franja de la mesa del tablero
 	ui.show_hud()
@@ -463,38 +467,22 @@ func _on_won() -> void:
 		if cur_last:
 			btn = "Volver a materias" if cur_sid != "" else "Volver al menú"
 	var title: String = "¡Repaso completado!" if cur_review else "¡Nivel %d completado!" % cur_level
-	# La victoria es una estación del mundo: una mesa a la derecha del tablero
+	# La victoria es una estación del mundo: una mesa a la derecha del tablero, como una
+	# materia del álbum, con todas las parejas del nivel (dominadas o boca abajo).
 	ui.hide_all()
-	board.build_win({"title": title, "msg": msg, "button": btn, "doms": _doms(), "total": cur_pairs.size()})
+	var look: Dictionary = _session_look()
+	var col: Color = look["color"]
+	board.build_win({"title": title, "msg": msg, "button": btn, "name": _session_name(),
+		"icon": look["icon"], "color": col, "ink": col.darkened(0.62), "pairs": _win_pairs()})
 	board.fly_to_station("win", 0.9)
 
-## Cuántas parejas entran en la victoria sin volverse ilegibles: seis, en tres filas de
-## dos parejas (12 fichas). Con más, la mesa se estira y pierde el encuadre, así que el
-## resto se resume en la ficha "+N".
-const WIN_DOMS := 6
-
-## Estado de dominio de las parejas de la sesión, para las fichas de la victoria.
-## Con muchas parejas se muestran primero las que subieron de dominio y el resto se
-## resume en una ficha "+N".
-func _doms() -> Array:
-	var all: Array = []
+## Todas las parejas de la sesión con su dominio actual: las dominadas van boca arriba
+## y el resto boca abajo, como en el álbum.
+func _win_pairs() -> Array:
+	var out: Array = []
 	for pr in cur_pairs:
-		var st: int = Progress.pair_stage(pr["id"])
-		all.append({"a": pr["a"], "b": pr["b"], "stage": st, "up": st > int(stage_before.get(pr["id"], 0))})
-	if all.size() <= WIN_DOMS:
-		return all
-	var shown: Array = []
-	var rest: Array = []
-	for d in all:
-		if bool(d["up"]) and shown.size() < WIN_DOMS:
-			shown.append(d)
-		else:
-			rest.append(d)
-	for d in rest:
-		if shown.size() < WIN_DOMS:
-			shown.append(d)
-	shown.append({"more": all.size() - WIN_DOMS})
-	return shown
+		out.append({"a": pr["a"], "b": pr["b"], "stage": Progress.pair_stage(pr["id"])})
+	return out
 
 func _on_next() -> void:
 	if cur_review:

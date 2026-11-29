@@ -11,23 +11,33 @@ signal open_help
 signal open_album
 signal sfx(name: String)
 
-const CARD_W := Cards.TILE_W
-const CARD_H := Cards.ACTION_H
-const GAP := Cards.TILE_GAP
-const FACE_W := int(CARD_W * Cards.PX)
-const FACE_H := int(CARD_H * Cards.PX)
+# Patrón de las losetas: se relee de `Cards` en cada `build()` para poder ajustarlo en vivo.
+var CARD_W: float = Cards.TILE_W
+var CARD_H: float = Cards.ACTION_H
+var GAP: float = Cards.TILE_GAP
+var FACE_W: int = int(CARD_W * Cards.PX)
+var FACE_H: int = int(CARD_H * Cards.PX)
 const FRAME_EXTRA := 1.0   # margen de la mesa (0,55) + filo del marco (0,45)
 const FRAME_Y := -0.165    # tapa del marco azul (el encuadre de la cámara la usa)
 
-const LABEL_H := 0.95      # rótulo plano "Menú principal" (no se toca)
+static var LABEL_H := 0.95      # rótulo plano "Menú principal" (no se toca)
 
 var tiles: Array = []
 var labels: Array = []
 var _table: Node3D
 var _content_h: float = 0.0   # alto del contenido de la mesa: rótulo + losetas
 
+## Relee el patrón de losetas de `Cards` (el taller de desarrollo lo cambia en vivo).
+func _sync_pattern() -> void:
+	CARD_W = Cards.TILE_W
+	CARD_H = Cards.ACTION_H
+	GAP = Cards.TILE_GAP
+	FACE_W = int(CARD_W * Cards.PX)
+	FACE_H = int(CARD_H * Cards.PX)
+
 func build(level: int) -> void:
 	clear()
+	_sync_pattern()
 	var defs: Array = [
 		{"key": "subjects", "title": "Materias", "sub": "Elige una asignatura", "icon": "juego",
 			"bg": Color("dcecff"), "ink": UiTheme.BLUE_DARK},

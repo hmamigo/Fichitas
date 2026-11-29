@@ -135,8 +135,13 @@ func _run() -> void:
 	check(main.board.progress_matched == 3, "la franja del tablero cuenta las parejas emparejadas")
 	check(str(main.board._title_now().get("sub", "")).ends_with("3 de 3"), "el subtítulo muestra 3 de 3 parejas")
 	await create_timer(2.8).timeout
-	check(main.state == main.S.WIN and main.board.station == "win" and main.board.win_station.tiles.size() == 1 and main.board.win_station.labels.size() == 1 and main.board.win_station.pairs.size() == 6, "nivel completado lleva la cámara a la estación de victoria (cabecera plana, las 3 parejas con sus dos fichas y solo el botón es loseta)")
-	check(main.board.win_station.title == "¡Nivel 1 completado!" and main.board.win_station.dom_count == 3, "la victoria muestra el título y las 3 parejas")
+	check(main.state == main.S.WIN and main.board.station == "win" and main.board.win_station.tiles.size() == 1 and main.board.win_station.labels.size() == 2 and main.board.win_station.pairs.size() == 6, "nivel completado lleva la cámara a la estación de victoria (dos rótulos planos, las 3 parejas con sus dos fichas y solo el botón es loseta)")
+	var doms1: int = 0
+	for pr in main.cur_pairs:
+		if Progress.pair_stage(pr["id"]) == 2:
+			doms1 += 1
+	check(main.board.win_station.title == "¡Nivel 1 completado!" and main.board.win_station.pairs_total == 3 and main.board.win_station.dom_count == doms1, "la victoria muestra el título y las 3 parejas (dominadas: %d)" % doms1)
+	check(not (main.board.win_station.pairs[0] as AlbumTile).mastered, "una pareja todavía no dominada va boca abajo")
 	await create_timer(1.3).timeout
 	check(main.board.win_station.visible and not main.board.menu_station.visible, "al llegar solo se ve la mesa de victoria")
 	var wvps: Vector2 = main.get_viewport().get_visible_rect().size
@@ -261,6 +266,8 @@ func _run() -> void:
 	await _solve(main, 0.05)
 	await create_timer(3.5).timeout
 	check(main.state == main.S.WIN, "victoria del último nivel")
+	check(main.board.win_station.pairs.size() == 16 and main.board.win_station.pairs_total == 8, "la victoria muestra las 8 parejas del nivel, sin tope")
+	check(main.board.win_station.pan_bounds(main.board.win_station.fit_distance()).y > 0.0, "con muchas parejas la victoria se recorre en vertical")
 	main._on_next()
 	check(main.state == main.S.SUBJECTS and Progress.subj_level("qui") == steps.size() + 1, "materia completada vuelve a materias")
 	main._go_subjects()

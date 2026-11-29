@@ -9,7 +9,8 @@ const FACE := 0.425   # semiancho de la cara de la ficha del tablero (para el bi
 ## Aire entre dos mesas apiladas en una misma lista (Materias, Álbum). El marco sobresale
 ## 0,225 por lado, así que el hueco visible entre marcos es `TABLE_GAP` − 0,45.
 ## Es la única constante de separación entre mesas: para juntarlas o separarlas, se toca acá.
-const TABLE_GAP := 1.5
+## Es `static var` para poder ajustarla en vivo desde el taller de desarrollo.
+static var TABLE_GAP := 1.0
 
 static var _back: ImageTexture
 static var _bezel: ImageTexture

@@ -11,21 +11,21 @@ signal hint(text: String)         # tocó una pareja todavía no dominada
 signal sfx(name: String)
 
 const COLS := 6                  # fichas por fila (3 parejas)
-const PITCH := 0.9               # casilla de cada ficha en el mundo
-const PAIR_GAP := 0.26           # aire extra entre parejas: dentro de la pareja van juntas
-const TITLE_H := 1.0             # rótulo plano "Álbum" arriba de las mesas (no se toca)
-const CAT_HEAD_H := 1.3          # rótulo plano de la categoría (no se toca)
-const HEAD_H := 1.2              # alto de la cabecera de cada materia
-const HEAD_GAP := 0.22           # aire entre la cabecera y sus fichas
-const SEC_GAP := 0.5             # aire entre secciones
+static var PITCH := 0.9          # casilla de cada ficha en el mundo
+static var PAIR_GAP := 0.26      # aire extra entre parejas: dentro de la pareja van juntas
+static var TITLE_H := 1.0        # rótulo plano "Álbum" arriba de las mesas (no se toca)
+static var CAT_HEAD_H := 1.3     # rótulo plano de la categoría (no se toca)
+static var HEAD_H := 1.2         # alto de la cabecera de cada materia
+static var HEAD_GAP := 0.22      # aire entre la cabecera y sus fichas
+static var SEC_GAP := 0.5        # aire entre secciones
 const PX := 133                  # píxeles de la cara horneada por unidad del mundo
 
 # Encuadre de la cámara en esta mesa
-const FIT_PAD_W := 0.4           # aire a los lados de la mesa al encuadrar el ancho
-const FIT_VIEW_H := 8.0          # alto mínimo que debe caber en pantalla
-const FIT_MARGIN := 1.2          # alejamiento sobre el ajuste justo (1.0 = justo)
-const PAN_PAD_X := 0.10
-const PAN_PAD_Y := 0.11          # aire arriba y abajo al recorrer (fracción del alto visible)
+static var FIT_PAD_W := 0.4      # aire a los lados de la mesa al encuadrar el ancho
+static var FIT_VIEW_H := 8.0     # alto mínimo que debe caber en pantalla
+static var FIT_MARGIN := 1.2     # alejamiento sobre el ajuste justo (1.0 = justo)
+static var PAN_PAD_X := 0.10
+static var PAN_PAD_Y := 0.11     # aire arriba y abajo al recorrer (fracción del alto visible)
 
 var tiles: Array = []            # AlbumTile
 var _heads: Array = []           # FlatLabel (planos: no se tocan)
@@ -176,9 +176,14 @@ func clear() -> void:
 	_tables.clear()
 	_height = 0.0
 
+## Ancho de una fila de fichas: el de la mesa y el de la sección de la victoria, que usa
+## la misma cuadrícula. Las dos mesas cambian juntas desde el taller.
+static func grid_width() -> float:
+	return float(COLS) * PITCH + float(COLS / 2 - 1) * PAIR_GAP
+
 ## Ancho de la mesa: las fichas de una fila más el aire extra entre parejas.
 func _width() -> float:
-	return float(COLS) * PITCH + float(COLS / 2 - 1) * PAIR_GAP
+	return grid_width()
 
 ## Distancia de cámara para que quepa el ancho de la mesa.
 func fit_distance() -> float:

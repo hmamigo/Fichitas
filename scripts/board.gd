@@ -10,9 +10,10 @@ signal sfx(sound: String)  # "flip", "tap", "ok", "err", "win"
 const ST := 1.12      # separación entre fichas
 const TITLE_H := 0.9  # franja de la mesa con el título de la partida (rótulo plano, no se toca)
 const TITLE_PPU := 128  # píxeles por unidad del mundo al hornear la franja del título
-const TILT := 0.35     # inclinación de la cámara en radianes (0,3 ≈ 17°), igual en todas las estaciones
-const FOV := 35.0
-const MENU_DIST := 20.0   # distancia de la cámara en el menú: las 3 losetas (alto ≈ 4,3) ocupan ~1/3 del alto visible; calibrada a mano
+# Ajustables en caliente desde el taller de desarrollo (`scenes/dev_taller.tscn`).
+static var TILT := 0.35     # inclinación de la cámara en radianes (0,3 ≈ 17°), igual en todas las estaciones
+static var FOV := 35.0
+static var MENU_DIST := 20.0   # distancia de la cámara en el menú: las 3 losetas (alto ≈ 4,3) ocupan ~1/3 del alto visible; calibrada a mano
 # Las estaciones van en fila a lo largo de X: ayuda, álbum, menú, materias, temas, modo, tablero
 # (en el origen) y victoria. Materias -> temas -> modo avanzan siempre hacia la derecha.
 # El tablero apaisado de PC puede medir ~11 de ancho (±5,5): la mesa del modo queda a −9 para no
@@ -28,9 +29,9 @@ const WIN_X := STATION_GAP            # nivel completado: a la derecha del table
 const MENU_LOOK_Y := -0.2             # altura del punto de mira del menú
 const MENU_LOOK_DZ := -0.2            # z de partida; `center_menu` la ajusta al hueco 2D
 # Vuelos largos entre estaciones: la cámara se aleja un poco a mitad de camino (0 = sin arco)
-const ARC_GAIN := 0.15        # fracción del recorrido que se suma a la distancia en el punto medio
-const ARC_MAX := 3.0
-const ARC_MIN_TRAVEL := 4.0   # por debajo (p. ej. entre niveles) no hay arco
+static var ARC_GAIN := 0.30        # fracción del recorrido que se suma a la distancia en el punto medio
+static var ARC_MAX := 6.0
+static var ARC_MIN_TRAVEL := 4.0   # por debajo (p. ej. entre niveles) no hay arco
 const HY := 0.065     # mitad del grosor de la ficha
 const FACE := 0.425   # semiancho de la cara con la imagen
 const REST_Y := 0.06   # altura de las fichas pendientes: separadas de la losa
@@ -38,17 +39,17 @@ const MATCH_Y := -0.09  # las resueltas se hunden en la losa
 const FLASH_Y := 0.15      # altura del destello sobre las fichas pendientes
 const MATCH_ALPHA := 0.68  # opacidad de las fichas resueltas (un poco translúcidas)
 # Iluminación (ajustable en pruebas con las flechas ↑ ↓ del teclado; el valor sale en la consola)
-const LIGHT_ENERGY := 0.28#0.30    # luz direccional principal
+const LIGHT_ENERGY := 0.30    # luz direccional principal
 const FILL_ENERGY := 0.1     # luz de relleno (sin sombras)
-const AMBIENT_ENERGY := 0.18#0.20  # luz ambiental
-const SKY_ENERGY := 16#0.20      # brillo del entorno (reflejos)
+const AMBIENT_ENERGY := 0.20  # luz ambiental
+const SKY_ENERGY := 0.20      # brillo del entorno (reflejos)
 const CLEARCOAT := 0.8        # barniz de las caras
 # Chispas al emparejar (ajustables)
 const MOBILE_SCALE_3D := 0.75   # en móvil el 3D se dibuja a esta fracción de la resolución; la interfaz (2D) sigue nítida
-const SHADOW_REACH := 7.0      # hasta dónde llegan las sombras desde la mesa que mira la cámara: menos alcance, texeles más finos
-const FIT_ROWS := 3.5          # filas de fichas que se ven a la vez al empezar una ronda (la cuarta asoma: invita a deslizar)
-const PAN_PAD_Y := 0.12#0.08        # aire arriba y abajo al recorrer el tablero (fracción del alto visible)
-const GLIDE_SECS := 0.45      # lo que tarda la cámara en volver a la primera fila al pasar de ronda
+static var SHADOW_REACH := 7.0      # hasta dónde llegan las sombras desde la mesa que mira la cámara: menos alcance, texeles más finos
+static var FIT_ROWS := 3.5          # filas de fichas que se ven a la vez al empezar una ronda (la cuarta asoma: invita a deslizar)
+static var PAN_PAD_Y := 0.12        # aire arriba y abajo al recorrer el tablero (fracción del alto visible)
+static var GLIDE_SECS := 0.45       # lo que tarda la cámara en volver a la primera fila al pasar de ronda
 const SPARK_AMOUNT := 22       # estrellas por ficha
 const SPARK_LIFE := 0.80       # segundos que viven
 const SPARK_SIZE := 0.24       # lado de cada estrella
@@ -89,6 +90,7 @@ var sun: DirectionalLight3D
 var env: Environment
 var ground_pad: MeshInstance3D
 var ground_mesh: PlaneMesh
+var far_plane: MeshInstance3D   # plano lejano del suelo (sigue a FloorCubes.GROUND_Y)
 var light_scale: float = 1.0
 var board: Node3D
 var tiles: Array = []
@@ -528,16 +530,23 @@ func _build_environment() -> void:
 	floor_cubes = FloorCubes.new()
 	add_child(floor_cubes)
 	# Suelo lejano: el mismo color del borde, para que no se vea el límite
-	var far := MeshInstance3D.new()
+	far_plane = MeshInstance3D.new()
 	var fpm := PlaneMesh.new()
 	fpm.size = Vector2(300, 300)
-	far.mesh = fpm
+	far_plane.mesh = fpm
 	far_mat = StandardMaterial3D.new()
 	far_mat.albedo_color = _ground_edge()
 	far_mat.roughness = 0.95
-	far.material_override = far_mat
-	far.position.y = FloorCubes.GROUND_Y
-	add_child(far)
+	far_plane.material_override = far_mat
+	far_plane.position.y = FloorCubes.GROUND_Y
+	add_child(far_plane)
+
+## Reposiciona los planos del suelo cuando cambia `FloorCubes.SINK` (taller de desarrollo).
+func sync_ground_planes() -> void:
+	if ground_pad != null:
+		ground_pad.position.y = FloorCubes.GROUND_Y + 0.005
+	if far_plane != null:
+		far_plane.position.y = FloorCubes.GROUND_Y
 
 func _face_material(tex: Texture2D) -> StandardMaterial3D:
 	return TileLook.face_material(tex, CLEARCOAT)
@@ -700,7 +709,7 @@ func _pose() -> Dictionary:
 	if station == "win" and win_station != null:
 		var w: Vector3 = win_station.position
 		return {
-			"target": Vector3(w.x + cam_x, w.y + win_station.LOOK_Y, w.z + cam_z),
+			"target": Vector3(w.x + cam_x, w.y, w.z + cam_z),
 			"dist": win_station.fit_distance() / zoom,
 			"tilt": TILT,
 			"yaw": 0.0,
@@ -809,6 +818,9 @@ func fly_to_station(name: String, secs: float, start_at: float = 0.0) -> void:
 	elif name == "help" and help_station != null:
 		# La ayuda también empieza por arriba, como las listas
 		cam_z = help_station.initial_z(help_station.fit_distance())
+	elif name == "win" and win_station != null:
+		# La victoria se recorre como el álbum: empieza por la cabecera y el botón
+		cam_z = win_station.initial_z(win_station.fit_distance())
 	_arc = 0.0
 	if secs > 0.0 and start_at <= 0.0:
 		var travel: float = ((_from["target"] as Vector3) - (_pose()["target"] as Vector3)).length()
@@ -877,7 +889,7 @@ func _zoom_by(f: float) -> void:
 ## y la cámara ve más a lo largo en un móvil vertical, así que se mide con el viewport real.
 func _fit_floor_depth() -> void:
 	var need: float = 0.0
-	for st in [subject_station, theme_station, album_station, help_station]:
+	for st in [subject_station, theme_station, album_station, help_station, win_station]:
 		if st == null:
 			continue
 		var d: float = st.fit_distance()
@@ -885,6 +897,10 @@ func _fit_floor_depth() -> void:
 		var view: Vector2 = CamView.visible_size(get_viewport(), d)
 		need = maxf(need, b.y + view.y * 0.9 + 4.0)   # el 0,9 cubre lo que añade la perspectiva en el borde lejano
 	floor_cubes.set_depth(ceili(need))
+
+## Reajusta los huecos y la profundidad del suelo (taller de desarrollo).
+func refresh_floor() -> void:
+	_refresh_floor()
 
 func _refresh_floor() -> void:
 	if floor_cubes == null:

@@ -1,169 +1,127 @@
 class_name StationWin
 extends Node3D
-## Estación de "Nivel completado": una mesa a la derecha del tablero. La cabecera (trofeo y
-## mensaje) va plana sobre la mesa, porque no se toca; las parejas se muestran como en el
-## álbum (dos fichas juntas, boca arriba si están dominadas y boca abajo si no) y la única
-## loseta con relieve es el botón de seguir. La cámara viaja hasta aquí al ganar y vuelve
-## al tablero al seguir.
+## Estación de "Nivel completado": una mesa a la derecha del tablero con la misma lógica y
+## estética que una materia del álbum. Arriba van la cabecera plana (trofeo, título y
+## mensaje) y el botón de seguir, la única acción. Debajo, la sección del nivel: un rótulo
+## plano con el nombre de la sesión, "Dominadas X de Y" y su barra, y todas las parejas
+## como fichas del álbum, de dos en dos y seis por fila: boca arriba si están dominadas y
+## boca abajo si no. La mesa se recorre como las listas: paneo vertical, zoom de dos dedos
+## y empezando por arriba.
 
 signal next
 signal sfx(name: String)
 
-const CARD_W := 3.5
-const GAP := 0.18
-const BTN_GAP := 0.26          # más aire antes de la acción principal
-const PPU := 128               # píxeles de diseño por unidad del mundo (como el menú)
-const HEAD_H := 1.75           # cabecera con mensaje corto (una línea)
-const HEAD_H_LONG := 2.15      # mensaje largo (dos o tres líneas)
+const PPU := 96                # píxeles de diseño por unidad del mundo (texto a la vista del álbum)
+static var HEAD_H := 1.9       # cabecera con mensaje corto (una línea)
+static var HEAD_H_LONG := 2.7  # mensaje largo (dos o tres líneas)
 const HEAD_LONG_CHARS := 32    # a partir de aquí el mensaje no entra en una línea
-const BTN_H := 0.82            # la acción principal, más baja: no compite con las fichas
-const BOTTOM_PAD := 0.18       # aire extra bajo el botón: la vista inclinada achica el borde cercano
-const LOOK_Y := -0.2           # punto de mira algo bajo el origen: la mesa queda centrada
+static var BTN_H := 0.82       # la acción principal, más baja: no compite con las fichas
+const BTN_GAP := 0.26          # más aire antes de la acción principal
 
-# Fichas de las parejas: las mismas del álbum, algo más chicas para que entren dos
-# parejas (cuatro fichas) por fila en esta mesa.
-const TILE_PITCH := 0.82
-const TILE_GAP := 0.10
-const PAIR_GAP := 0.20         # aire entre parejas: dentro de la pareja van juntas
-const PAIR_COLS := 2           # parejas por fila
-const MORE_PX := 512           # resolución de la cara "+N" de las parejas que no entran
-
-# Encuadre de la cámara
-const FIT_PAD_W := 1.3         # aire a los lados (la loseta dorada crece ×1,05 y asoma su lámina)
-const FIT_PAD_H := 0.9         # aire arriba y abajo al encuadrar la pila entera
-const PAN_PAD_X := 0.10
-const PAN_PAD_Y := 0.11
+# Encuadre y desplazamiento: como el álbum, así la sección se recorre igual.
+static var FIT_PAD_W := 0.4    # aire a los lados de la mesa al encuadrar el ancho
+static var FIT_VIEW_H := 8.0   # alto mínimo que debe caber en pantalla
+static var FIT_MARGIN := 1.2   # alejamiento sobre el ajuste justo (1.0 = justo)
+static var PAN_PAD_X := 0.10
+static var PAN_PAD_Y := 0.11   # aire arriba y abajo al recorrer (fracción del alto visible)
 
 var tiles: Array = []          # Plaque: solo el botón de seguir
-var pairs: Array = []          # AlbumTile: las parejas, boca arriba si están dominadas
-var labels: Array = []         # FlatLabel: la cabecera, plana
+var pairs: Array = []          # AlbumTile: todas las parejas del nivel
+var labels: Array = []         # FlatLabel: la cabecera y el rótulo de la sección
 var title: String = ""
-var dom_count: int = 0
+var pairs_total: int = 0       # parejas del nivel (dos fichas cada una)
+var dom_count: int = 0         # parejas dominadas: van boca arriba
 var _table: Node3D
 var _height: float = 0.0
 var _shared: Dictionary = {}
 
-## `data`: {title, msg, button, doms}; cada `doms[i]` es {a, b, stage, up} o {more: N}.
+## `data`: {title, msg, button, name, icon, color, ink, pairs}; cada `pairs[i]` es
+## {a, b, stage}. Las parejas con `stage` 2 están dominadas y van boca arriba.
 func build(data: Dictionary) -> void:
 	clear()
 	title = str(data.get("title", ""))
-	var doms: Array = data.get("doms", [])
-	dom_count = int(data.get("total", doms.size()))
-	var w: int = int(CARD_W * PPU)
-	var k: int = Cards.WIN_K
+	var prs: Array = data.get("pairs", [])
+	pairs_total = prs.size()
+	for d in prs:
+		if int((d as Dictionary).get("stage", 0)) == 2:
+			dom_count += 1
+	# La cuadrícula es la de una materia del álbum: seis fichas (tres parejas) por fila.
+	var w: float = StationAlbum.grid_width()
+	var col: Color = data.get("color", Color("9cc8ff"))
+	var ink: Color = data.get("ink", col.darkened(0.62))
 	var msg: String = str(data.get("msg", ""))
 	# La cabecera se ajusta al mensaje: con una línea no necesita el alto de tres.
 	var head_h: float = HEAD_H_LONG if msg.length() > HEAD_LONG_CHARS else HEAD_H
-	var head_px: int = int(round(head_h * PPU))
-	var btn_px: int = int(round(BTN_H * PPU))
-	var grid_h: float = _pair_grid_h(doms)
-	# Aire entre cabecera, fichas y botón; si no hay fichas, solo entre cabecera y botón.
-	_height = head_h + BTN_H + grid_h + GAP + BOTTOM_PAD
-	if not doms.is_empty():
-		_height += BTN_GAP
-	_table = TileLook.table(self, CARD_W + 0.5, _height + 0.5)
+	var rows: int = ceili(float(pairs_total * 2) / float(StationAlbum.COLS))
+	var grid_h: float = float(rows) * StationAlbum.PITCH
+	var sec_h: float = StationAlbum.HEAD_H + StationAlbum.HEAD_GAP + grid_h
+	# Contenido de la mesa: cabecera, botón y, debajo, la sección de parejas con su rótulo.
+	var content: float = head_h + BTN_GAP + BTN_H + StationAlbum.SEC_GAP + sec_h
+	_height = content + 0.5
+	_table = TileLook.table(self, w + 0.5, _height, col)
 	var views: Array = []
-	var z: float = -_height * 0.5
+	var z: float = -content * 0.5
+	var w_px: int = int(w * float(PPU))
+	var head_px: int = int(round(head_h * float(PPU)))
+	var k: int = Cards.WIN_K
 	var head := FlatLabel.new()
-	head.setup(Vector2(CARD_W, head_h))
+	head.setup(Vector2(w, head_h))
 	head.position.z = z + head_h * 0.5
 	add_child(head)
-	head.bake(Cards.win_header(title, msg, w, head_px), w * k, head_px * k)
+	head.bake(Cards.win_header(title, msg, w_px, head_px), w_px * k, head_px * k)
 	head.pop_in(0.55)   # aparece cuando la cámara llega
 	views.append_array(head.views())
 	labels.append(head)
-	z += head_h + GAP
-	if not doms.is_empty():
-		_build_pairs(doms, z, views)
-		z += grid_h + BTN_GAP
+	z += head_h + BTN_GAP
 	var pl := Plaque.new()
-	pl.setup(Vector2(CARD_W, BTN_H), "next")
+	pl.setup(Vector2(w, BTN_H), "next")
 	pl.position.z = z + BTN_H * 0.5
 	add_child(pl)
-	pl.bake(Cards.win_button(str(data.get("button", "Seguir")), w, btn_px), w * k, btn_px * k)
+	pl.bake(Cards.win_button(str(data.get("button", "Seguir")), w_px, int(round(BTN_H * float(PPU)))),
+		w_px * k, int(round(BTN_H * float(PPU))) * k)
 	pl.set_selected(true, true)   # la acción principal brilla
-	pl.pop_in(0.69 if doms.is_empty() else 0.83)
+	pl.pop_in(0.69)
 	views.append_array(pl.views())
 	tiles.append(pl)
+	z += BTN_H + StationAlbum.SEC_GAP
+	# Rótulo de la sección, igual al de una materia del álbum (nombre, dominadas y barra).
+	var fw: int = int(w * float(StationAlbum.PX))
+	var fh: int = int(StationAlbum.HEAD_H * float(StationAlbum.PX))
+	var sec := FlatLabel.new()
+	sec.setup(Vector2(w, StationAlbum.HEAD_H))
+	sec.position.z = z + StationAlbum.HEAD_H * 0.5
+	add_child(sec)
+	sec.bake(Cards.label({"name": str(data.get("name", "")),
+		"sub": "Dominadas %d de %d" % [dom_count, pairs_total],
+		"icon": str(data.get("icon", "")), "color": col, "ink": ink,
+		"frac": -1.0 if pairs_total == 0 else float(dom_count) / float(pairs_total)}, fw, fh), fw, fh)
+	sec.pop_in(0.62)
+	views.append_array(sec.views())
+	labels.append(sec)
+	z += StationAlbum.HEAD_H + StationAlbum.HEAD_GAP
+	_build_pairs(prs, z, w, views)
 	FaceTex.settle(views)
 
-## Alto de la cuadrícula de parejas (dos fichas juntas por pareja). La ficha "+N", si
-## aparece, va en su propia fila.
-func _pair_grid_h(doms: Array) -> float:
-	if doms.is_empty():
-		return 0.0
-	var n: int = 0
-	var more: bool = false
-	for d in doms:
-		if (d as Dictionary).has("more"):
-			more = true
-		else:
-			n += 1
-	var rows: int = ceili(float(n) / float(PAIR_COLS)) + (1 if more else 0)
-	return float(rows) * TILE_PITCH + float(rows - 1) * TILE_GAP
-
-## Coloca las parejas como en el álbum: las dos fichas juntas y más aire entre parejas.
-## Una pareja dominada va boca arriba; la que todavía no se aprendió, boca abajo.
-## La última fila se centra si queda incompleta.
-func _build_pairs(doms: Array, top: float, views: Array) -> void:
+## Todas las parejas del nivel, colocadas como en una materia del álbum: las dos fichas
+## juntas y más aire entre parejas. La dominada va boca arriba; la que todavía no se
+## aprendió, boca abajo.
+func _build_pairs(prs: Array, top: float, w: float, views: Array) -> void:
 	_shared = AlbumTile.shared()
-	var rows: Array = []
-	var row: Array = []
-	var more: Dictionary = {}
-	for d in doms:
-		if (d as Dictionary).has("more"):
-			more = d
-		else:
-			row.append(d)
-			if row.size() == PAIR_COLS:
-				rows.append(row)
-				row = []
-	if not row.is_empty():
-		rows.append(row)
-	if not more.is_empty():
-		rows.append([more])
-	var order: int = 0
-	for r in rows.size():
-		var items: Array = rows[r]
-		var z: float = top + (float(r) + 0.5) * TILE_PITCH + float(r) * TILE_GAP
-		if items.size() == 1 and (items[0] as Dictionary).has("more"):
-			_place_more(items[0], z, order, views)
-			order += 1
-			continue
-		var k: int = items.size()
-		var row_w: float = float(k) * (2.0 * TILE_PITCH) + float(k - 1) * PAIR_GAP
-		for j in k:
-			var d: Dictionary = items[j]
-			var cx: float = -row_w * 0.5 + TILE_PITCH + float(j) * (2.0 * TILE_PITCH + PAIR_GAP)
-			var up: bool = int(d.get("stage", 0)) == 2
-			for side in 2:
-				var x: float = cx + (float(side) - 0.5) * TILE_PITCH
-				_place_pair_tile(d, side, up, x, z, order, views)
-				order += 1
-
-## Ficha de una pareja: `side` 0 es la imagen `a`, 1 es la `b`.
-func _place_pair_tile(d: Dictionary, side: int, up: bool, x: float, z: float, order: int, views: Array) -> void:
-	var t := AlbumTile.new()
-	t.setup(_shared, d["a"] if side == 0 else d["b"], up, TILE_PITCH, d)
-	t.position = Vector3(x, AlbumTile.REST, z)
-	add_child(t)
-	t.pop_in(0.55 + minf(0.025 * float(order), 0.45))
-	pairs.append(t)
-
-## Ficha resumen de las parejas que no entran. Su cara "+N" cuelga de la ficha, así
-## que se libera con ella al limpiar.
-func _place_more(d: Dictionary, z: float, order: int, views: Array) -> void:
-	var t := AlbumTile.new()
-	var vp := FaceTex.render(t, Cards.more_face(int(d["more"]), MORE_PX), MORE_PX, MORE_PX)
-	var tex: Texture2D = null
-	if vp != null:
-		tex = vp.get_texture()
-		views.append(vp)
-	t.setup(_shared, tex, true, TILE_PITCH, d)
-	t.position = Vector3(0.0, AlbumTile.REST, z)
-	add_child(t)
-	t.pop_in(0.55 + minf(0.025 * float(order), 0.45))
-	pairs.append(t)
+	for i in prs.size():
+		var pr: Dictionary = prs[i]
+		var up: bool = int(pr.get("stage", 0)) == 2
+		for side in 2:
+			var idx: int = i * 2 + side
+			var t := AlbumTile.new()
+			t.setup(_shared, pr["a"] if side == 0 else pr["b"], up, StationAlbum.PITCH, pr)
+			var col: int = idx % StationAlbum.COLS
+			var row: int = floori(float(idx) / float(StationAlbum.COLS))
+			var cx: float = -w * 0.5 + StationAlbum.PITCH + float(col / 2) * (2.0 * StationAlbum.PITCH + StationAlbum.PAIR_GAP)
+			var x: float = cx + (float(col % 2) - 0.5) * StationAlbum.PITCH
+			t.position = Vector3(x, AlbumTile.REST, top + (float(row) + 0.5) * StationAlbum.PITCH)
+			add_child(t)
+			t.pop_in(0.65 + minf(0.02 * float(idx), 0.55))
+			pairs.append(t)
 
 func clear() -> void:
 	for t in tiles:
@@ -180,28 +138,34 @@ func clear() -> void:
 		_table = null
 	_height = 0.0
 	title = ""
+	pairs_total = 0
 	dom_count = 0
 
-## Distancia de cámara a la que cabe la pila entera de losetas.
+## Distancia de cámara para que quepa el ancho de la mesa (como en el álbum).
 func fit_distance() -> float:
-	var need := Vector2(CARD_W + FIT_PAD_W, maxf(_height, 1.0) + FIT_PAD_H)
-	return CamView.distance_for(get_viewport(), need)
+	var need := Vector2(StationAlbum.grid_width() + FIT_PAD_W, FIT_VIEW_H)
+	return CamView.distance_for(get_viewport(), need) * FIT_MARGIN
 
 ## Cuánto se puede desplazar la cámara sin perder de vista la mesa (solo al acercar).
 func pan_bounds(dist: float) -> Vector2:
-	if tiles.is_empty():
+	if _height <= 0.0:
 		return Vector2.ZERO
 	var view: Vector2 = CamView.visible_size(get_viewport(), dist)
-	var w: float = CARD_W + 0.5
+	var w: float = StationAlbum.grid_width() + 0.5
 	var h: float = _height + 0.5
-	return Vector2(maxf((w - view.x) * 0.5 + PAN_PAD_X, 0.0) if w > view.x else 0.0,
-		maxf((h - view.y) * 0.5 + view.y * PAN_PAD_Y, 0.0) if h > view.y else 0.0)
+	var extra: float = view.y * PAN_PAD_Y
+	return Vector2(maxf((w - view.x) * 0.5 + PAN_PAD_X, 0.0),
+		maxf((h - view.y) * 0.5 + extra, 0.0))
+
+## Desplazamiento inicial: empezar por arriba (la cabecera y el botón a la vista).
+func initial_z(dist: float) -> float:
+	return -pan_bounds(dist).y
 
 ## Zona libre del suelo bajo la mesa, en coordenadas del mundo.
 func clear_rect() -> Rect2:
-	if tiles.is_empty():
+	if _height <= 0.0:
 		return Rect2()
-	var w: float = CARD_W + 0.7
+	var w: float = StationAlbum.grid_width() + 0.7
 	var h: float = _height + 0.7
 	return Rect2(global_position.x - w * 0.5, global_position.z - h * 0.5, w, h)
 

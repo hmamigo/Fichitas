@@ -8,20 +8,21 @@ signal chosen(id: String)      # "" = recorrido general, ":review" = repaso
 signal info(text: String)      # materia bloqueada: aviso para la interfaz
 signal sfx(name: String)
 
-const CARD_W := Cards.TILE_W
-const CARD_H := Cards.SUBJECT_H
-const LABEL_H := 1.0           # rótulo plano del grupo (no se toca)
-const GAP := Cards.TILE_GAP
-const FACE_W := int(CARD_W * Cards.PX)
-const FACE_H := int(CARD_H * Cards.PX)
-const FACE_LABEL_H := int(LABEL_H * Cards.PX)   # LABEL_H × PX
+# Patrón de las losetas: se relee de `Cards` en cada `build()` para poder ajustarlo en vivo.
+var CARD_W: float = Cards.TILE_W
+var CARD_H: float = Cards.SUBJECT_H
+var LABEL_H: float = 1.0       # rótulo plano del grupo (no se toca)
+var GAP: float = Cards.TILE_GAP
+var FACE_W: int = int(CARD_W * Cards.PX)
+var FACE_H: int = int(CARD_H * Cards.PX)
+var FACE_LABEL_H: int = int(LABEL_H * Cards.PX)   # LABEL_H × PX
 
 # Encuadre de la cámara en esta mesa
-const FIT_PAD_W := 0.15        # aire a los lados de la tarjeta al encuadrar el ancho
-const FIT_ROWS := 2.6          # filas (en alto de tarjeta) que deben caber en pantalla
-const FIT_MARGIN := 1.6        # alejamiento sobre el ajuste justo (1.0 = justo); a mano
-const PAN_PAD_X := 0.10        # margen extra del paneo horizontal
-const PAN_PAD_Y := 0.11        # aire arriba y abajo al recorrer (fracción del alto visible)
+static var FIT_PAD_W := 0.15   # aire a los lados de la tarjeta al encuadrar el ancho
+static var FIT_ROWS := 2.6     # filas (en alto de tarjeta) que deben caber en pantalla
+static var FIT_MARGIN := 1.6   # alejamiento sobre el ajuste justo (1.0 = justo); a mano
+static var PAN_PAD_X := 0.10   # margen extra del paneo horizontal
+static var PAN_PAD_Y := 0.11   # aire arriba y abajo al recorrer (fracción del alto visible)
 
 var tiles: Array = []          # Plaque: solo lo que se toca
 var labels: Array = []         # FlatLabel: rótulos de grupo, planos
@@ -29,10 +30,20 @@ var _tables: Array = []
 var _rects: Array = []         # zona de cada mesa en coordenadas locales (Rect2 sobre x/z)
 var _height: float = 0.0       # alto total de todas las mesas y los huecos entre ellas
 
+## Relee el patrón de losetas de `Cards` (el taller de desarrollo lo cambia en vivo).
+func _sync_pattern() -> void:
+	CARD_W = Cards.TILE_W
+	CARD_H = Cards.SUBJECT_H
+	GAP = Cards.TILE_GAP
+	FACE_W = int(CARD_W * Cards.PX)
+	FACE_H = int(CARD_H * Cards.PX)
+	FACE_LABEL_H = int(LABEL_H * Cards.PX)
+
 ## `cards`: diccionarios de tarjeta. Uno con `header` abre un grupo nuevo (una mesa nueva)
 ## y lleva {name, sub, icon, color, ink, frame}; las tarjetas siguientes pertenecen a ese grupo.
 func build(cards: Array) -> void:
 	clear()
+	_sync_pattern()
 	if cards.is_empty():
 		return
 	var groups: Array = []

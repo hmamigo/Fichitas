@@ -6,24 +6,25 @@ extends Node3D
 ## "En la mesa" (recorrer y sumar niveles). Es solo información, así que todo va pintado
 ## plano (`FlatLabel`): la única acción es el botón "Atrás" de la capa 2D.
 
-const CARD_W := Cards.TILE_W    # mismo ancho que las mesas de Materias
-const PPU := 128                # píxeles de diseño por unidad del mundo
-const SEC_HEAD_H := 1.2         # cabecera plana de cada mesa (no se toca)
-const ROW_H := 1.14             # alto de cada paso
-const GAP := 0.16               # aire entre cabecera y pasos, y entre pasos
+# Patrón de las losetas: se relee de `Cards` en cada `build()` para poder ajustarlo en vivo.
+var CARD_W: float = Cards.TILE_W    # mismo ancho que las mesas de Materias
+const PPU := 128                    # píxeles de diseño por unidad del mundo
+static var SEC_HEAD_H := 1.2        # cabecera plana de cada mesa (no se toca)
+static var ROW_H := 1.14            # alto de cada paso
+static var GAP := 0.16              # aire entre cabecera y pasos, y entre pasos
 
 # Encuadre y desplazamiento: los mismos valores que la mesa de Materias (`StationSubjects`),
 # así la ayuda se recorre igual: vertical, con zoom de dos dedos y recordando dónde quedó.
-const FIT_PAD_W := 0.15        # aire a los lados de la mesa al encuadrar el ancho
-const FIT_VIEW_H := 4.55       # alto que debe caber
-const FIT_MARGIN := 1.6        # alejamiento sobre el ajuste justo
-const PAN_PAD_X := 0.10
-const PAN_PAD_Y := 0.11        # aire arriba y abajo al recorrer (fracción del alto visible)
+static var FIT_PAD_W := 0.15   # aire a los lados de la mesa al encuadrar el ancho
+static var FIT_VIEW_H := 4.55  # alto que debe caber
+static var FIT_MARGIN := 1.6   # alejamiento sobre el ajuste justo
+static var PAN_PAD_X := 0.10
+static var PAN_PAD_Y := 0.11   # aire arriba y abajo al recorrer (fracción del alto visible)
 
-const DEMO_PITCH := 0.82        # ficha de ejemplo (igual que la victoria)
-const DEMO_TILES_H := 0.92      # alto de la fila de fichas de ejemplo
-const CAPTION_H := 0.4          # pie chico debajo de cada demo
-const DEMO_H := DEMO_TILES_H + 0.02 + CAPTION_H
+static var DEMO_PITCH := 0.82     # ficha de ejemplo (igual que la victoria)
+static var DEMO_TILES_H := 0.92   # alto de la fila de fichas de ejemplo
+static var CAPTION_H := 0.4       # pie chico debajo de cada demo
+var DEMO_H: float = DEMO_TILES_H + 0.02 + CAPTION_H
 const BLUE := Color("3b82f6")
 
 var labels: Array = []          # FlatLabel: cabeceras, pasos y pies (nada se toca)
@@ -34,9 +35,15 @@ var _shared: Dictionary = {}
 var _tables: Array = []         # una mesa por sección
 var _height: float = 0.0
 
+## Relee el patrón de losetas de `Cards` (el taller de desarrollo lo cambia en vivo).
+func _sync_pattern() -> void:
+	CARD_W = Cards.TILE_W
+	DEMO_H = DEMO_TILES_H + 0.02 + CAPTION_H
+
 ## `pairs`: parejas {id, a, b} para las fichas de ejemplo (si faltan, se usan colores lisos).
 func build(pairs: Array = []) -> void:
 	clear()
+	_sync_pattern()
 	var sections: Array = [
 		{"name": "¿Cómo se juega?", "sub": "Elegí materia y modo.", "icon": "dialogo",
 			"color": Color("4a8ff5"), "ink": Color("1f5fa8"), "frame": Color("2f86d6"),
