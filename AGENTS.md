@@ -144,6 +144,7 @@ Cada materia vive en `packs/<id>/pack.json`:
 - No tocar la carpeta `.godot/` ni archivos generados.
 - Antes de reorganizar escenas o scripts, explicar el plan.
 - Para depurar en Android se usa ADB inalámbrico.
+- **Crecimiento del catálogo**: el plan para llegar a unos 200 temas (listas acotadas, carga perezosa de texturas, tamaño de la app) está en `docs/PLAN_ESCALABILIDAD.md`. Antes de agregar una estación, una lista larga o algo que cargue paquetes, leerlo y respetar sus presupuestos (≤ 15 losetas por lista, ≤ 7 500 cubos de suelo, ninguna textura de paquete cargada al arrancar).
 
 ## Estructura del proyecto
 
@@ -156,7 +157,7 @@ Fichitas/
 ├── assets/            iconos (SVG de línea en icons/, PNG a color en emoji/), icono del juego (icon/), shaders del fondo y licencias de terceros
 ├── fonts/             Nunito y Baloo 2 (OFL), empaquetadas en el juego
 ├── addons/godot_ai/   plugin de editor y ayudante de depuración (MCP); no es jugabilidad
-├── tools/             utilidades del autor (make_icon.py y render_icon.gd regeneran el icono del juego)
+├── tools/             utilidades del autor (make_icon.py y render_icon.gd regeneran el icono del juego; probe_escala.gd mide cómo crecen las listas y el suelo)
 ├── project.godot      Compatibility, 960×1707 vertical, escena principal
 ├── export_presets.cfg preset Android (no se versiona: puede llevar contraseñas)
 ├── icon.svg           icono del juego (dos fichas con estrella sobre el mosaico de cubos)
