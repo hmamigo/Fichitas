@@ -1,12 +1,13 @@
 class_name StationWin
 extends Node3D
 ## Estación de "Nivel completado": una mesa a la derecha del tablero con la misma lógica y
-## estética que una materia del álbum. Arriba van la cabecera plana (trofeo, título y
-## mensaje) y el botón de seguir, la única acción. Debajo, la sección del nivel: un rótulo
-## plano con el nombre de la sesión, "Dominadas X de Y" y su barra, y todas las parejas
-## como fichas del álbum, de dos en dos y seis por fila: boca arriba si están dominadas y
-## boca abajo si no. La mesa se recorre como las listas: paneo vertical, zoom de dos dedos
-## y empezando por arriba.
+## estética que una materia del álbum. Arriba va la cabecera plana (trofeo, título y
+## mensaje); debajo, la sección del nivel: un rótulo plano con el nombre de la sesión,
+## "Dominadas X de Y" y su barra, y todas las parejas como fichas del álbum, de dos en dos y
+## seis por fila: boca arriba si están dominadas y boca abajo si no. Al final de todo va el
+## botón de seguir, la única acción: una loseta como las del menú (cara pastel, icono, título
+## y subtítulo). La mesa se recorre como las listas: paneo vertical, zoom de dos dedos y
+## empezando por arriba.
 
 signal next
 signal sfx(name: String)
@@ -14,9 +15,13 @@ signal sfx(name: String)
 const PPU := 96                # píxeles de diseño por unidad del mundo (texto a la vista del álbum)
 static var HEAD_H := 1.9       # cabecera con mensaje corto (una línea)
 static var HEAD_H_LONG := 2.7  # mensaje largo (dos o tres líneas)
+const HEAD_PAD := 0.12         # aire entre el texto medido y el botón
 const HEAD_LONG_CHARS := 32    # a partir de aquí el mensaje no entra en una línea
-static var BTN_H := 0.82       # la acción principal, más baja: no compite con las fichas
-const BTN_GAP := 0.26          # más aire antes de la acción principal
+static var BTN_H := 1.0        # alto de la loseta de seguir: el mismo que las del menú (StationMenu.CARD_H)
+static var BTN_W := 3.5        # ancho: el mismo que las losetas del menú (StationMenu.CARD_W)
+const BTN_GAP := 0.5           # aire entre las fichas y la acción principal
+const BTN_PPU := 128           # píxeles por unidad del mundo en la cara del botón: igual que el menú, mismo tamaño de texto
+const HEAD_GAP := 0.26         # aire entre la cabecera y la sección
 
 # Encuadre y desplazamiento: como el álbum, así la sección se recorre igual.
 static var FIT_PAD_W := 0.4    # aire a los lados de la mesa al encuadrar el ancho
@@ -35,7 +40,7 @@ var _table: Node3D
 var _height: float = 0.0
 var _shared: Dictionary = {}
 
-## `data`: {title, msg, button, name, icon, color, ink, pairs}; cada `pairs[i]` es
+## `data`: {title, msg, button, button_icon, button_sub, name, icon, color, ink, pairs}; cada `pairs[i]` es
 ## {a, b, stage}. Las parejas con `stage` 2 están dominadas y van boca arriba.
 func build(data: Dictionary) -> void:
 	clear()
@@ -50,18 +55,21 @@ func build(data: Dictionary) -> void:
 	var col: Color = data.get("color", Color("9cc8ff"))
 	var ink: Color = data.get("ink", col.darkened(0.62))
 	var msg: String = str(data.get("msg", ""))
-	# La cabecera se ajusta al mensaje: con una línea no necesita el alto de tres.
+	# La cabecera se ajusta al mensaje: con una línea no necesita el alto de tres. Los valores
+	# de arriba son el mínimo de diseño; si el texto medido necesita más, manda el texto (así
+	# el mensaje nunca se mete bajo el botón).
+	var w_px: int = int(w * float(PPU))
 	var head_h: float = HEAD_H_LONG if msg.length() > HEAD_LONG_CHARS else HEAD_H
+	head_h = maxf(head_h, Cards.win_header_min_h(title, msg, w_px) / float(PPU) + HEAD_PAD)
 	var rows: int = ceili(float(pairs_total * 2) / float(StationAlbum.COLS))
 	var grid_h: float = float(rows) * StationAlbum.PITCH
 	var sec_h: float = StationAlbum.HEAD_H + StationAlbum.HEAD_GAP + grid_h
-	# Contenido de la mesa: cabecera, botón y, debajo, la sección de parejas con su rótulo.
-	var content: float = head_h + BTN_GAP + BTN_H + StationAlbum.SEC_GAP + sec_h
+	# Contenido de la mesa: cabecera, la sección de parejas con su rótulo y, al final, el botón.
+	var content: float = head_h + HEAD_GAP + sec_h + BTN_GAP + BTN_H
 	_height = content + 0.5
 	_table = TileLook.table(self, w + 0.5, _height, col)
 	var views: Array = []
 	var z: float = -content * 0.5
-	var w_px: int = int(w * float(PPU))
 	var head_px: int = int(round(head_h * float(PPU)))
 	var k: int = Cards.WIN_K
 	var head := FlatLabel.new()
@@ -72,18 +80,7 @@ func build(data: Dictionary) -> void:
 	head.pop_in(0.55)   # aparece cuando la cámara llega
 	views.append_array(head.views())
 	labels.append(head)
-	z += head_h + BTN_GAP
-	var pl := Plaque.new()
-	pl.setup(Vector2(w, BTN_H), "next")
-	pl.position.z = z + BTN_H * 0.5
-	add_child(pl)
-	pl.bake(Cards.win_button(str(data.get("button", "Seguir")), w_px, int(round(BTN_H * float(PPU)))),
-		w_px * k, int(round(BTN_H * float(PPU))) * k)
-	pl.set_selected(true, true)   # la acción principal brilla
-	pl.pop_in(0.69)
-	views.append_array(pl.views())
-	tiles.append(pl)
-	z += BTN_H + StationAlbum.SEC_GAP
+	z += head_h + HEAD_GAP
 	# Rótulo de la sección, igual al de una materia del álbum (nombre, dominadas y barra).
 	var fw: int = int(w * float(StationAlbum.PX))
 	var fh: int = int(StationAlbum.HEAD_H * float(StationAlbum.PX))
@@ -100,7 +97,36 @@ func build(data: Dictionary) -> void:
 	labels.append(sec)
 	z += StationAlbum.HEAD_H + StationAlbum.HEAD_GAP
 	_build_pairs(prs, z, w, views)
+	z += grid_h + BTN_GAP
+	_build_button(data, z, views)
 	FaceTex.settle(views)
+
+## La loseta de seguir, al final de la mesa. Es una loseta como las del menú: cara pastel con
+## icono, título y subtítulo, de su mismo alto y ancho, y sin marca de "elegida".
+func _build_button(data: Dictionary, z: float, views: Array) -> void:
+	var icon: String = str(data.get("button_icon", "siguiente"))
+	var look: Dictionary = _button_look(icon)
+	var pl := Plaque.new()
+	pl.setup(Vector2(BTN_W, BTN_H), "next")
+	pl.position.z = z + BTN_H * 0.5
+	add_child(pl)
+	var bw: int = int(round(BTN_W * float(BTN_PPU)))
+	var bh: int = int(round(BTN_H * float(BTN_PPU)))
+	pl.bake(Cards.action(str(data.get("button", "Seguir")), str(data.get("button_sub", "")), icon, false,
+		look["bg"], look["ink"], bw, bh), bw, bh)
+	pl.pop_in(0.69)
+	views.append_array(pl.views())
+	tiles.append(pl)
+
+## Colores de la loseta según a dónde lleva (los mismos que usa el menú para ese destino).
+func _button_look(icon: String) -> Dictionary:
+	match icon:
+		"juego":   # volver a materias
+			return {"bg": Color("dcecff"), "ink": UiTheme.BLUE_DARK}
+		"home":    # volver al menú
+			return {"bg": Color("d6f3e0"), "ink": Color("1d6b45")}
+		_:         # siguiente nivel
+			return {"bg": Color("ffe1a0"), "ink": UiTheme.GOLD_INK}
 
 ## Todas las parejas del nivel, colocadas como en una materia del álbum: las dos fichas
 ## juntas y más aire entre parejas. La dominada va boca arriba; la que todavía no se
@@ -157,7 +183,7 @@ func pan_bounds(dist: float) -> Vector2:
 	return Vector2(maxf((w - view.x) * 0.5 + PAN_PAD_X, 0.0),
 		maxf((h - view.y) * 0.5 + extra, 0.0))
 
-## Desplazamiento inicial: empezar por arriba (la cabecera y el botón a la vista).
+## Desplazamiento inicial: empezar por arriba (la cabecera a la vista); el botón está al final.
 func initial_z(dist: float) -> float:
 	return -pan_bounds(dist).y
 

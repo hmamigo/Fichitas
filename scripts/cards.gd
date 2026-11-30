@@ -396,6 +396,17 @@ static func win_header(title: String, msg: String, w: int, h: int) -> Control:
 	v.add_child(_wrap(_label(msg, 26 * k, UiTheme.INK), inner))
 	return root
 
+## Alto mínimo (en píxeles base, sin WIN_K) que necesita `win_header` para que el trofeo, el
+## título y el mensaje quepan sin salirse hacia el botón. Se mide con las mismas fuentes y el
+## mismo ancho, así un mensaje largo (o un nombre de materia largo) también entra.
+static func win_header_min_h(title: String, msg: String, w: int) -> float:
+	var k: int = WIN_K
+	var inner: float = float((w - 20) * k)
+	var th: float = UiTheme.title_font().get_multiline_string_size(title, HORIZONTAL_ALIGNMENT_CENTER, inner, 38 * k).y
+	var mh: float = UiTheme.body_font().get_multiline_string_size(msg, HORIZONTAL_ALIGNMENT_CENTER, inner, 26 * k).y
+	# márgenes (2 × 10), trofeo, dos separaciones y un poco de holgura por el interlineado
+	return (float(20 * k + 84 * k + 2 * 4 * k + 8 * k) + th + mh) / float(k)
+
 ## Cara de la ficha resumen "+N": las parejas que no entran en la victoria. Va sobre una
 ## ficha más del álbum (cuerpo dorado y bisel), así que solo pinta la crema y el número.
 static func more_face(n: int, px: int) -> Control:
@@ -480,15 +491,4 @@ static func help_caption(text: String, w: int, h: int) -> Control:
 	var l := _label(text, size, UiTheme.INK_SOFT)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	m.add_child(l)
-	return root
-
-## Botón de la victoria: la acción principal dorada del menú.
-static func win_button(text: String, w: int, h: int) -> Control:
-	var k: int = WIN_K
-	var col := UiTheme.GOLD
-	var root := _root(w * k, h * k)
-	var pc := _tile_face(root, col)
-	var l := _label(text, 40 * k, UiTheme.GOLD_INK, true)
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	pc.add_child(l)
 	return root

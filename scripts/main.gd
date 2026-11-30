@@ -3,6 +3,19 @@ extends Node
 
 enum S { MENU, SUBJECTS, MODE, GAME, WIN, ALBUM, HELP }
 const COMING := ["Historia", "Más materias"]
+## Vibración de cada efecto: [duración en ms, amplitud de 0,0 a 1,0]. Menos de ~20 ms casi no
+## se siente (el motor no alcanza a arrancar) y con amplitud -1 Android elige una suave. Se
+## distinguen por el tacto: toque corto y suave, acierto firme, error largo y victoria larguísima.
+## La amplitud solo la respetan los móviles que la controlan; los demás usan solo la duración.
+const VIBE := {
+	"tap": [25, 0.7],
+	"flip": [35, 0.8],
+	"ok": [50, 1.0],
+	"err": [90, 1.0],
+	"win": [160, 1.0],
+}
+const VIBE_DEFAULT := [35, 0.8]   # un efecto sin entrada en VIBE
+const VIBE_TEST := [80, 1.0]      # al activar la vibración en los ajustes: una prueba bien clara
 
 var board: Board
 var ui: GameUI
@@ -122,8 +135,10 @@ func _on_view_resized() -> void:
 func _on_sfx(name: String) -> void:
 	audio.play(name)
 	if bool(Progress.data["vib"]) and OS.has_feature("mobile"):
-		var ms: int = 35 if name == "err" else (60 if name == "win" else (8 if name == "tap" else 12))
-		Input.vibrate_handheld(ms)
+		_vibrate(VIBE.get(name, VIBE_DEFAULT))
+
+func _vibrate(v: Array) -> void:
+	Input.vibrate_handheld(int(v[0]), float(v[1]))
 
 func _on_sound(on: bool) -> void:
 	Progress.data["sound"] = on
@@ -136,7 +151,7 @@ func _on_vib(on: bool) -> void:
 	Progress.data["vib"] = on
 	Progress.save()
 	if on and OS.has_feature("mobile"):
-		Input.vibrate_handheld(35)
+		_vibrate(VIBE_TEST)
 
 func _go_subjects() -> void:
 	state = S.SUBJECTS
@@ -452,9 +467,13 @@ func _on_won() -> void:
 	state = S.WIN
 	var msg: String
 	var btn: String
+	var btn_icon: String = "siguiente"
+	var btn_sub: String = ""
 	if cur_review:
 		msg = "Has repasado %d parejas." % cur_pairs.size()
 		btn = "Volver a materias"
+		btn_icon = "juego"
+		btn_sub = "Elige una asignatura"
 	else:
 		if cur_sid != "" and cur_last:
 			var steps: Array = Levels.steps_for(_pack(cur_sid))
@@ -464,15 +483,18 @@ func _on_won() -> void:
 		if cur_last:
 			msg = "Has completado todos los niveles de %s. ¡Gran trabajo!" % _pack(cur_sid)["name"] if cur_sid != "" else "Has recorrido todas las colecciones disponibles. ¡Gran trabajo!"
 		btn = "Siguiente nivel"
+		btn_sub = "Nivel %d" % (cur_level + 1)
 		if cur_last:
 			btn = "Volver a materias" if cur_sid != "" else "Volver al menú"
+			btn_icon = "juego" if cur_sid != "" else "home"
+			btn_sub = "Elige una asignatura" if cur_sid != "" else "Elige qué quieres hacer"
 	var title: String = "¡Repaso completado!" if cur_review else "¡Nivel %d completado!" % cur_level
 	# La victoria es una estación del mundo: una mesa a la derecha del tablero, como una
 	# materia del álbum, con todas las parejas del nivel (dominadas o boca abajo).
 	ui.hide_all()
 	var look: Dictionary = _session_look()
 	var col: Color = look["color"]
-	board.build_win({"title": title, "msg": msg, "button": btn, "name": _session_name(),
+	board.build_win({"title": title, "msg": msg, "button": btn, "button_icon": btn_icon, "button_sub": btn_sub, "name": _session_name(),
 		"icon": look["icon"], "color": col, "ink": col.darkened(0.62), "pairs": _win_pairs()})
 	board.fly_to_station("win", 0.9)
 

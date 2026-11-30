@@ -57,14 +57,14 @@ Todo ocurre sobre el **mismo suelo de cubos de colores**. No se cambia de pantal
 
 ## Experiencia de uso (UX)
 
-- **Sonido y vibración al tocar**: toda loseta de una estación emite `sfx("tap")`, que suena y vibra corto. `Board` repite la señal de cada estación (`_relay_sfx`) y `main` la reproduce. Al agregar una estación, conectá su señal `sfx` a `Board._relay_sfx`.
+- **Sonido y vibración al tocar**: toda loseta de una estación emite `sfx("tap")`, que suena y vibra corto (duración y amplitud por efecto en `main.VIBE`; menos de ~20 ms casi no se siente en un móvil). `Board` repite la señal de cada estación (`_relay_sfx`) y `main` la reproduce. Al agregar una estación, conectá su señal `sfx` a `Board._relay_sfx`.
 - **Botones con relieve**: los botones 2D (`_enamel_tile` y `Pill`) se hunden al pulsar (se achata el filo inferior, se acorta la sombra y el contenido baja) y vuelven al soltar; las losetas 3D (`Plaque`) suben con un pequeño *squash*. Objetivos táctiles: botón de volver 104 px lógicos y ajustes 92. Las variantes de `Button` y `Pill` tienen estado deshabilitado definido.
 - **Las listas recuerdan dónde estabas**: Materias, Álbum y Cómo jugar guardan desplazamiento y zoom al cambiar de estación (`Board._view_mem`) y los restauran al volver; la primera visita empieza por arriba. El valor guardado se recorta solo con los límites de la mesa, así que nunca queda fuera.
 - **Aviso de desplazamiento**: la primera vez que se abre una lista larga, `main._show_pan_hint()` muestra "Deslizá para recorrer y usá dos dedos para acercar." y lo recuerda en `Progress.data["hint"]`.
 - **El tablero se limpia al llegar**: `Board._arrive()` retira las fichas recién al terminar el vuelo (si la estación destino no es la partida), así el mundo no se vacía antes de que la cámara se vaya. No hay que llamar `board.stop()` al salir de una estación.
 - **Contador de parejas**: la franja del título del tablero muestra "Nivel 2 · Memoria · 1 de 3". Se actualiza una vez por pareja (`Board.set_progress` + `FlatLabel.update`), no en cada frame.
 - **Álbum legible**: una mesa por categoría (Peques, Exploradores, Nerds), como en Materias, con su cabecera plana y el marco de su color; dentro, una sección por materia. Las dos fichas de una pareja van juntas y entre parejas hay más aire (`PAIR_GAP`). Tocar una pareja no dominada avisa en qué materia jugarla.
-- **Victoria**: la mesa se arma como una sección del álbum (`StationWin` + `StationAlbum` para la cuadrícula): cabecera plana, botón de seguir, rótulo con "Dominadas X de Y" y barra, y todas las parejas del nivel (dos fichas juntas, boca arriba si dominadas, boca abajo si no). Se recorre en vertical como las listas y empieza por arriba. La cabecera se ajusta al largo del mensaje (`HEAD_H`/`HEAD_H_LONG`) y el botón es más bajo que una loseta (`BTN_H`) para no competir con las fichas.
+- **Victoria**: la mesa se arma como una sección del álbum (`StationWin` + `StationAlbum` para la cuadrícula): cabecera plana, rótulo con "Dominadas X de Y" y barra, todas las parejas del nivel (dos fichas juntas, boca arriba si dominadas, boca abajo si no) y, **al final de todo**, el botón de seguir. Se recorre en vertical como las listas y empieza por arriba. La cabecera se ajusta al largo del mensaje (`HEAD_H`/`HEAD_H_LONG`, y nunca menos de lo que mide el texto). El botón es una loseta como las del menú (`Cards.action`: cara pastel, icono, título y subtítulo; mismo alto y ancho, `BTN_H`/`BTN_W`) y no lleva marca de "elegida"; `main` le pasa `button_icon` (`siguiente`, `juego` o `home`) y `button_sub`.
 - **Menú sin ruido**: el lema va plano con halo (nunca en una pastilla, que parecería un botón) y no hay pie 2D. La capa 2D del menú solo lleva el logo, el título y la pastilla de Sonido/Vibración.
 
 ## Flujo de pantallas y estados
@@ -183,7 +183,7 @@ Fichitas/
 | `tile_mesh.gd` | Mallas procedurales: losa redondeada con bisel y caras planas. |
 | `pick3d.gd` | Toques sobre piezas planas: rayo desde la cámara contra el plano de la mesa. |
 | `face_tex.gd` | Hornea controles 2D a textura para usarlos como cara de una loseta. |
-| `cards.gd` | Caras 2D que se hornean a textura: losetas (`subject`, `action`, `win_button`), rótulos planos (`label`, `win_header`) y la cara "+N" de la victoria (`more_face`). |
+| `cards.gd` | Caras 2D que se hornean a textura: losetas (`subject`, `action`), rótulos planos (`label`, `win_header`) y la cara "+N" de la victoria (`more_face`). |
 | `ui.gd` | Capas 2D: botones de volver y dato curioso, sin títulos. Solo dibuja y emite señales. |
 | `ui_theme.gd` | Tema de interfaz: relieve, fuentes, iconos (a color de `assets/emoji/` o SVG de línea) y logo. |
 | `audio.gd` | Efectos de sonido sintetizados en memoria. |

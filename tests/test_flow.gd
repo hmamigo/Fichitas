@@ -142,6 +142,11 @@ func _run() -> void:
 			doms1 += 1
 	check(main.board.win_station.title == "¡Nivel 1 completado!" and main.board.win_station.pairs_total == 3 and main.board.win_station.dom_count == doms1, "la victoria muestra el título y las 3 parejas (dominadas: %d)" % doms1)
 	check(not (main.board.win_station.pairs[0] as AlbumTile).mastered, "una pareja todavía no dominada va boca abajo")
+	# La cabecera plana debe medir al menos lo que ocupa su texto: si no, el mensaje queda bajo el botón
+	var wst: StationWin = main.board.win_station
+	var head_lbl: FlatLabel = wst.labels[0]
+	var need_h: float = Cards.win_header_min_h(wst.title, "Has emparejado 3 parejas.", int(StationAlbum.grid_width() * float(StationWin.PPU))) / float(StationWin.PPU)
+	check(head_lbl.size.y >= need_h, "la cabecera de la victoria alcanza para su texto (%.2f >= %.2f)" % [head_lbl.size.y, need_h])
 	await create_timer(1.3).timeout
 	check(main.board.win_station.visible and not main.board.menu_station.visible, "al llegar solo se ve la mesa de victoria")
 	var wvps: Vector2 = main.get_viewport().get_visible_rect().size
