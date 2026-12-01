@@ -1,5 +1,5 @@
 class_name StationHelp
-extends Node3D
+extends Station
 ## Estación "¿Cómo jugar?": tres mesas apiladas a la izquierda del álbum, como Materias y
 ## Álbum. Cada mesa lleva su cabecera plana y el marco de su color: "¿Cómo se juega?"
 ## (elegir qué practicar y el modo), "Los dos modos" (Memoria y Asociación, con su demo) y
@@ -282,3 +282,7 @@ func clear_rect() -> Rect2:
 	var w: float = CARD_W + 0.7
 	var h: float = _height + 0.7
 	return Rect2(global_position.x - w * 0.5, global_position.z - h * 0.5, w, h)
+
+## Recuerda dónde quedó la vista al salir (`Board._view_mem`).
+func remembers_view() -> bool:
+	return true

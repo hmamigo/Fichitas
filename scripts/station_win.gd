@@ -1,5 +1,5 @@
 class_name StationWin
-extends Node3D
+extends Station
 ## Estación de "Nivel completado": una mesa a la derecha del tablero con la misma lógica y
 ## estética que una materia del álbum. Arriba va la cabecera plana (trofeo, título y
 ## mensaje); debajo, la sección del nivel: un rótulo plano con el nombre de la sesión,
@@ -10,7 +10,6 @@ extends Node3D
 ## empezando por arriba.
 
 signal next
-signal sfx(name: String)
 
 const PPU := 96                # píxeles de diseño por unidad del mundo (texto a la vista del álbum)
 static var HEAD_H := 1.9       # cabecera con mensaje corto (una línea)

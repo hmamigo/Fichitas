@@ -1,12 +1,11 @@
 class_name StationSubjects
-extends Node3D
+extends Station
 ## Mesas de materias: una mesa por grupo (Para todos, Peques, Exploradores, Nerds, Más), una
 ## debajo de otra, cada una con su rótulo plano arriba y sus losetas rectangulares en columna.
 ## La lista se recorre con la cámara (paneo), no con un ScrollContainer.
 
 signal chosen(id: String)      # "" = recorrido general, ":review" = repaso
 signal info(text: String)      # materia bloqueada: aviso para la interfaz
-signal sfx(name: String)
 
 # Patrón de las losetas: se relee de `Cards` en cada `build()` para poder ajustarlo en vivo.
 var CARD_W: float = Cards.TILE_W
@@ -157,3 +156,7 @@ func tap(pos: Vector2, cam: Camera3D) -> void:
 		info.emit(p.info)
 		return
 	chosen.emit(p.key)
+
+## Recuerda dónde quedó la vista al salir (`Board._view_mem`).
+func remembers_view() -> bool:
+	return true

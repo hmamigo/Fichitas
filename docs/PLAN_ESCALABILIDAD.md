@@ -1,6 +1,6 @@
 # Plan de escalabilidad: de 19 a unos 200 temas
 
-Estado: **propuesta aprobada en conversación (30 de noviembre de 2026)**. Objetivo declarado por el autor: unos **200 temas** en uno o dos años. Nada de lo descrito aquí está implementado todavía, salvo la sonda de medición (`tools/probe_escala.gd`), el test de contenido (F7a, `tests/test_catalog.gd`) y el catálogo liviano con carga perezosa (F1).
+Estado: **propuesta aprobada en conversación (30 de noviembre de 2026)**. Objetivo declarado por el autor: unos **200 temas** en uno o dos años. Nada de lo descrito aquí está implementado todavía, salvo la sonda de medición (`tools/probe_escala.gd`), el test de contenido (F7a, `tests/test_catalog.gd`) el catálogo liviano con carga perezosa (F1) y el registro de estaciones de `Board` (F2).
 
 Este documento sirve para retomar el trabajo en cualquier momento: explica por qué hay que reestructurar (con mediciones), cómo debe quedar el proyecto, en qué orden hacerlo, qué archivos se tocan en cada paso y cómo saber que cada paso salió bien. Las cifras marcadas como *estimación* o *propuesta* son juicio de diseño, no mediciones.
 
@@ -9,7 +9,7 @@ Este documento sirve para retomar el trabajo en cualquier momento: explica por q
 - **Problema:** hoy cada pantalla de lista (Materias, Álbum) es una mesa larga que muestra todo a la vez, y todas las texturas se cargan al arrancar. Con 10 veces más contenido, el Álbum tendría 3 680 fichas 3D y el suelo de cubos pasaría de 9 600 a 73 000 instancias. En un móvil modesto eso no corre.
 - **Solución en una frase:** *toda lista tiene un tamaño acotado* (navegación Categoría → Materia → Tema, y el Álbum con la misma jerarquía) y *solo se carga lo que se va a usar* (catálogo liviano + texturas bajo demanda).
 - **Riesgo aparte, y grande:** el **tamaño de la app**. Con el formato de textura actual cada pareja pesa unos 0,35 MB; 200 temas serían unos 680 MB, muy por encima del límite de 200 MB del módulo base de Google Play. Hay que resolverlo antes de llegar a unos 50 temas (ver sección 6).
-- **Orden recomendado:** F0 sonda (hecha) → F7a test de contenido (hecha) → F1 catálogo y carga perezosa (hecha) → F2 registro de estaciones → F3 navegación por niveles → F4 Álbum jerárquico → F5 recorridos y "Continuar" → F6 tamaño y distribución → F7b herramientas de contenido. F8 (suelo que sigue a la cámara) solo si hace falta.
+- **Orden recomendado:** F0 sonda (hecha) → F7a test de contenido (hecha) → F1 catálogo y carga perezosa (hecha) → F2 registro de estaciones (hecha) → F3 navegación por niveles → F4 Álbum jerárquico → F5 recorridos y "Continuar" → F6 tamaño y distribución → F7b herramientas de contenido. F8 (suelo que sigue a la cámara) solo si hace falta.
 - **No se rompe nada guardado:** los ids de paquete y de pareja y el formato de `progress.json` se conservan (solo se agregan claves).
 
 | Fase | Qué | Tamaño | Visible para el jugador |
@@ -207,7 +207,7 @@ Packs.release(pairs: Array) -> void    # suelta las referencias (el motor libera
 
 - `scripts/catalog.gd` (`class_name Catalog`): construye el árbol a partir de paquetes, grupos y categorías; `children(node)`, `node(id)`, `path(id)`, y estadísticas agregadas por nodo (parejas, dominadas, por repasar, niveles) con caché que se invalida al cambiar el progreso.
 - Navegador (en `main.gd` o un script aparte): pila de nodos y un "propósito" (`play` o `album`). Reemplaza a `_group_open`. Gestiona Atrás, el texto del botón de volver ("Menú", "Categorías", "Materias") y qué se recuerda de cada lista.
-- `Board`: registro de estaciones (F2), con una interfaz común (`position`, `visible`, `fit_distance()`, `pan_bounds()`, `initial_z()`, `clear_rects()`, `tap()`, `TILT`, `LOOK_Y`) para que `_pose`, `_pan_bounds`, visibilidad, suelo y toques se escriban **una sola vez** para todas.
+- `Board`: registro de estaciones (F2, hecho), con una interfaz común, la clase base `Station` (`fit_distance()`, `pan_bounds()`, `initial_z()`, `clear_rects()`, `tap()`, `remembers_view()` y la señal `sfx`), para que `_pose`, `_pan_bounds`, visibilidad, suelo y toques se escriban **una sola vez** para todas. Una estación nueva (la de categorías de F3) se agrega con una línea: `_add_station("cats", StationSubjects.new(), CATS_X)`.
 
 **Memoria de la vista:** `_view_mem` se indexa por estación y por nodo (`"subjects:exploradores"`), así volver con Atrás deja la lista donde estaba y abrir otra rama empieza por arriba (`forget_view` ya existe y se generaliza).
 
@@ -276,15 +276,15 @@ Objetivo: arrancar sin cargar ninguna imagen de paquetes, y cargarlas al jugar o
 - Riesgos: un tirón al empezar el nivel (mitigar con la precarga durante el paso de modo); una ruta que olvida hidratar (la prueba la detecta porque `a`/`b` serían `null`).
 - Prueba en el móvil: arranque, jugar un nivel de cada categoría, Álbum.
 
-### F2. Registro de estaciones en `Board` (refactor sin cambio visible)
+### F2. Registro de estaciones en `Board` (hecha)
 
 Objetivo: que agregar o quitar una estación sea una línea, no doce.
 
-- `scripts/board.gd`: `stations: Dictionary` (nombre → nodo) y un orden; una única implementación de `_pose()`, `_pan_bounds()`, `_apply_station_visibility()`, `_remember_view()`, `_refresh_floor()`, `_fit_floor_depth()`, `_station_tap()` y del relé de `sfx`, que recorren el registro. Cada estación expone la interfaz común de 4.3.
-- Estaciones: `StationMenu`, `StationSubjects` (×3 instancias más adelante), `StationMode`, `StationAlbum`, `StationHelp`, `StationWin`. Las que no tienen paneo devuelven `Vector2.ZERO`.
-- Sin cambios de comportamiento ni de posiciones en esta fase.
-- Criterio: **todas** las pruebas existentes pasan sin tocar sus expectativas.
-- Riesgo: regresiones sutiles en `_pose()` (cada estación tiene su `LOOK_Y`); cubrirlas con capturas antes y después (`tests/_shot*.gd`) y con `test_flow`.
+- `scripts/station.gd` (nuevo): clase base `Station` con el contrato común y valores neutros (`fit_distance()` 0, `pan_bounds()` cero, `initial_z()` 0, `clear_rects()` a partir de `clear_rect()`, `tap()` vacío, `remembers_view()` falso) y la señal `sfx`. Las seis estaciones heredan de ella y solo sobrescriben lo que cambia; `StationSubjects`, `StationAlbum` y `StationHelp` recuerdan la vista.
+- `scripts/board.gd`: `stations: Dictionary` (nombre → `Station`) y `_add_station()`, que coloca la estación, la cuelga, conecta su `sfx` y la registra. Una única implementación de `_pose()`, `_pan_bounds()`, `_apply_station_visibility()`, `_remember_view()`, `_refresh_floor()`, `_fit_floor_depth()`, `_station_tap()` y de la posición inicial en `fly_to_station()`, que recorren el registro. Se eliminó `_list_station()`. El menú conserva su encuadre propio (`MENU_DIST`, `menu_look_z`) y el tablero no es una estación del registro. Las variables tipadas (`menu_station`, `subject_station`…) siguen existiendo: `main` y las pruebas las usan.
+- Sin cambios de comportamiento ni de posiciones.
+- Criterio cumplido: las 11 pruebas pasan sin tocar sus expectativas; el estado numérico (pose, paneo, zoom, `z_far` y cubos del suelo) y las capturas de las 11 vistas (menú, materias arriba y abajo, temas, modo, partida, victoria, álbum arriba y abajo, ayuda, menú de nuevo) son idénticos antes y después, salvo las dos zonas animadas por el reloj (logo del menú y fichas de ejemplo de la ayuda), que ya difieren entre dos corridas del mismo código.
+- Resultado: `board.gd` pierde unas 80 líneas netas; la última estación (`help`) ahora también participa del relé de `sfx` (no emite nada, sin efecto visible).
 
 ### F3. Navegación Categoría → Materia → Tema
 
@@ -477,7 +477,7 @@ Tras F1, la misma sonda separa el catálogo de las texturas: `CARGA paquetes=19 
 
 ## Apéndice B. Dónde toca el código
 
-Para F2, los puntos de `scripts/board.gd` que hoy enumeran estaciones (los números de línea cambian; buscar por el nombre):
+F2 (hecha) reunió en el registro los puntos de `scripts/board.gd` que antes enumeraban estaciones, para que quien lea el historial sepa qué había (los números de línea cambian; buscar por el nombre):
 
 - Constantes de posición: `MODE_X`, `THEMES_X`, `SUBJ_X`, `MENU_X`, `ALBUM_X`, `HELP_X`, `WIN_X`.
 - Variables y creación en `_ready()` (una por estación) y el relé `for st in [...]: connect("sfx", ...)`.

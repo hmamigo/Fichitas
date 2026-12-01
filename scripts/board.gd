@@ -82,6 +82,7 @@ var mode_station: StationMode
 var album_station: StationAlbum
 var help_station: StationHelp
 var win_station: StationWin
+var stations: Dictionary = {}   # nombre de la estación -> Station, en el orden en que se crearon (ver `_add_station`)
 var game_title: Dictionary = {}   # {name, sub, icon, color}: rótulo sobre la mesa del tablero ({} = sin franja)
 var progress_matched: int = 0     # parejas ya emparejadas en la partida actual
 var progress_total: int = 0       # parejas del nivel (0 = sin contador)
@@ -159,32 +160,26 @@ func _ready() -> void:
 	# Destello y halo con la silueta de la ficha (losa de 0.49 y esquinas de 0.16, desplazada 0.01)
 	ring_mesh = TileMesh.ring(0.50, 0.74, 0.0, 8, 0.17)
 	halo_mesh = TileMesh.ring(0.50, 0.565, 0.0, 8, 0.17)
-	# Mesas de las otras dos estaciones del mundo (vacías hasta que main las vista)
-	menu_station = StationMenu.new()
-	menu_station.position = Vector3(MENU_X, 0.0, 0.0)
-	add_child(menu_station)
-	subject_station = StationSubjects.new()
-	subject_station.position = Vector3(SUBJ_X, 0.0, 0.0)
-	add_child(subject_station)
-	theme_station = StationSubjects.new()
-	theme_station.position = Vector3(THEMES_X, 0.0, 0.0)
-	add_child(theme_station)
-	mode_station = StationMode.new()
-	mode_station.position = Vector3(MODE_X, 0.0, 0.0)
-	add_child(mode_station)
-	album_station = StationAlbum.new()
-	album_station.position = Vector3(ALBUM_X, 0.0, 0.0)
-	add_child(album_station)
-	help_station = StationHelp.new()
-	help_station.position = Vector3(HELP_X, 0.0, 0.0)
-	add_child(help_station)
-	win_station = StationWin.new()
-	win_station.position = Vector3(WIN_X, 0.0, 0.0)
-	add_child(win_station)
-	# Los toques en las estaciones también suenan (y vibran) como los del tablero
-	for st in [menu_station, subject_station, theme_station, mode_station, album_station, win_station]:
-		(st as Node).connect("sfx", Callable(self, "_relay_sfx"))
+	# Mesas del mundo (vacías hasta que main las vista). Todas pasan por `_add_station`: el orden
+	# de aquí es el del registro y fija el de los huecos del suelo.
+	menu_station = _add_station("menu", StationMenu.new(), MENU_X) as StationMenu
+	subject_station = _add_station("subjects", StationSubjects.new(), SUBJ_X) as StationSubjects
+	theme_station = _add_station("themes", StationSubjects.new(), THEMES_X) as StationSubjects
+	mode_station = _add_station("mode", StationMode.new(), MODE_X) as StationMode
+	album_station = _add_station("album", StationAlbum.new(), ALBUM_X) as StationAlbum
+	help_station = _add_station("help", StationHelp.new(), HELP_X) as StationHelp
+	win_station = _add_station("win", StationWin.new(), WIN_X) as StationWin
 	get_viewport().size_changed.connect(_layout)
+
+## Registra una estación: la coloca en su X, la cuelga del tablero y conecta su sonido (los toques
+## en las estaciones también suenan y vibran como los del tablero). Es el único lugar donde hace
+## falta nombrar una estación nueva; el resto del tablero recorre el registro.
+func _add_station(name: String, st: Station, x: float) -> Station:
+	st.position = Vector3(x, 0.0, 0.0)
+	add_child(st)
+	st.sfx.connect(_relay_sfx)
+	stations[name] = st
+	return st
 
 ## Repite el sonido de una estación por la señal del tablero, que ya escucha `main`.
 func _relay_sfx(name: String) -> void:
@@ -302,13 +297,6 @@ func build_themes(cards: Array) -> void:
 	theme_station.build(cards)
 	_refresh_floor()
 
-## La mesa de lista (materias o temas) de la estación activa, o null si no es una lista de esas.
-func _list_station() -> StationSubjects:
-	if station == "subjects":
-		return subject_station
-	if station == "themes":
-		return theme_station
-	return null
 
 ## Título de la partida (materia, nivel y modo): va en una franja de la mesa del tablero.
 ## Hay que fijarlo antes de `start`, para que la primera distribución ya cuente con la franja.
@@ -673,49 +661,17 @@ func _menu_frame_frac(corners: Array, look_z: float) -> float:
 
 ## Pose de la estación activa: a dónde mira la cámara, a qué distancia y con cuánto balanceo.
 func _pose() -> Dictionary:
-	var lst: StationSubjects = _list_station()
-	if lst != null:
-		var s: Vector3 = lst.position
-		return {
-			"target": Vector3(s.x + cam_x, s.y, s.z + cam_z),
-			"dist": lst.fit_distance() / zoom,
-			"tilt": TILT,
-			"yaw": 0.0,
-		}
-	if station == "mode" and mode_station != null:
-		var m: Vector3 = mode_station.position
-		return {
-			"target": Vector3(m.x + cam_x, m.y, m.z + cam_z),
-			"dist": mode_station.fit_distance() / zoom,
-			"tilt": TILT,
-			"yaw": 0.0,
-		}
-	if station == "album" and album_station != null:
-		var a: Vector3 = album_station.position
-		return {
-			"target": Vector3(a.x + cam_x, a.y, a.z + cam_z),
-			"dist": album_station.fit_distance() / zoom,
-			"tilt": TILT,
-			"yaw": 0.0,
-		}
-	if station == "help" and help_station != null:
-		var h: Vector3 = help_station.position
-		return {
-			"target": Vector3(h.x + cam_x, h.y, h.z + cam_z),
-			"dist": help_station.fit_distance() / zoom,
-			"tilt": TILT,
-			"yaw": 0.0,
-		}
-	if station == "win" and win_station != null:
-		var w: Vector3 = win_station.position
-		return {
-			"target": Vector3(w.x + cam_x, w.y, w.z + cam_z),
-			"dist": win_station.fit_distance() / zoom,
-			"tilt": TILT,
-			"yaw": 0.0,
-		}
 	if station == "menu":
 		return {"target": Vector3(MENU_X, MENU_LOOK_Y, menu_look_z), "dist": MENU_DIST, "tilt": TILT, "yaw": 0.0}
+	var st: Station = stations.get(station)
+	if st != null:
+		var p: Vector3 = st.position
+		return {
+			"target": Vector3(p.x + cam_x, p.y, p.z + cam_z),
+			"dist": st.fit_distance() / zoom,
+			"tilt": TILT,
+			"yaw": 0.0,
+		}
 	# La mesa del tablero crece hacia arriba con el título: la cámara mira un poco más allá del centro
 	return {"target": Vector3(cam_x, 0.0, cam_z - _title_extra() * 0.5), "dist": fit / zoom, "tilt": TILT, "yaw": 0.0}
 
@@ -758,17 +714,9 @@ func _update_cam() -> void:
 
 ## Límites del paneo (semiejes en X y Z) de la estación activa.
 func _pan_bounds(dist: float) -> Vector2:
-	var lst: StationSubjects = _list_station()
-	if lst != null:
-		return lst.pan_bounds(dist)
-	if station == "album" and album_station != null:
-		return album_station.pan_bounds(dist)
-	if station == "win" and win_station != null:
-		return win_station.pan_bounds(dist)
-	if station == "help" and help_station != null:
-		return help_station.pan_bounds(dist)
-	if station == "menu" or station == "mode":
-		return Vector2.ZERO
+	var st: Station = stations.get(station)
+	if st != null:
+		return st.pan_bounds(dist)   # las que no se recorren (menú, modo) devuelven cero
 	return _game_bounds(dist)
 
 ## Cuánto se puede desplazar la cámara en el tablero sin perder de vista la mesa: como en las listas,
@@ -807,20 +755,12 @@ func fly_to_station(name: String, secs: float, start_at: float = 0.0) -> void:
 		cam_x = float(mem["x"])
 		cam_z = float(mem["z"])
 		zoom = float(mem["zoom"])
-	elif name == "subjects" and subject_station != null:
-		# Primera visita: empieza por la primera fila (la lista es más alta que la pantalla)
-		cam_z = subject_station.initial_z(subject_station.fit_distance())
-	elif name == "themes" and theme_station != null:
-		cam_z = theme_station.initial_z(theme_station.fit_distance())
-	elif name == "album" and album_station != null:
-		# El álbum también empieza por arriba: la primera materia
-		cam_z = album_station.initial_z(album_station.fit_distance())
-	elif name == "help" and help_station != null:
-		# La ayuda también empieza por arriba, como las listas
-		cam_z = help_station.initial_z(help_station.fit_distance())
-	elif name == "win" and win_station != null:
-		# La victoria se recorre como el álbum: empieza por la cabecera y el botón
-		cam_z = win_station.initial_z(win_station.fit_distance())
+	else:
+		# Primera visita: las mesas largas (materias, temas, álbum, ayuda, victoria) empiezan por arriba;
+		# las demás devuelven 0. El tablero no es una estación del registro.
+		var target: Station = stations.get(name)
+		if target != null:
+			cam_z = target.initial_z(target.fit_distance())
 	_arc = 0.0
 	if secs > 0.0 and start_at <= 0.0:
 		var travel: float = ((_from["target"] as Vector3) - (_pose()["target"] as Vector3)).length()
@@ -838,7 +778,8 @@ func fly_to_station(name: String, secs: float, start_at: float = 0.0) -> void:
 
 ## Guarda el desplazamiento de las listas largas antes de cambiar de estación.
 func _remember_view() -> void:
-	if station != "subjects" and station != "themes" and station != "album" and station != "help":
+	var st: Station = stations.get(station)
+	if st == null or not st.remembers_view():
 		return
 	_view_mem[station] = {"x": cam_x, "z": cam_z, "zoom": zoom}
 
@@ -853,20 +794,8 @@ func _arrive() -> void:
 ## Mantiene ambas mesas visibles durante el vuelo para que el cambio de estación
 ## se lea como un recorrido continuo, y oculta la inactiva al llegar.
 func _apply_station_visibility(keep_stations_visible: bool = false) -> void:
-	if menu_station != null:
-		menu_station.visible = keep_stations_visible or station == "menu"
-	if subject_station != null:
-		subject_station.visible = keep_stations_visible or station == "subjects"
-	if theme_station != null:
-		theme_station.visible = keep_stations_visible or station == "themes"
-	if mode_station != null:
-		mode_station.visible = keep_stations_visible or station == "mode"
-	if album_station != null:
-		album_station.visible = keep_stations_visible or station == "album"
-	if help_station != null:
-		help_station.visible = keep_stations_visible or station == "help"
-	if win_station != null:
-		win_station.visible = keep_stations_visible or station == "win"
+	for n in stations:
+		(stations[n] as Station).visible = keep_stations_visible or station == n
 	# El tablero resuelto se esconde al llegar a otra estación (en pantallas anchas asomaría)
 	var in_game: bool = keep_stations_visible or station == "game"
 	if board != null:
@@ -889,9 +818,7 @@ func _zoom_by(f: float) -> void:
 ## y la cámara ve más a lo largo en un móvil vertical, así que se mide con el viewport real.
 func _fit_floor_depth() -> void:
 	var need: float = 0.0
-	for st in [subject_station, theme_station, album_station, help_station, win_station]:
-		if st == null:
-			continue
+	for st in stations.values():   # las que no se recorren (menú, modo) casi no suman: su pan_bounds es cero
 		var d: float = st.fit_distance()
 		var b: Vector2 = st.pan_bounds(d)
 		var view: Vector2 = CamView.visible_size(get_viewport(), d)
@@ -912,14 +839,9 @@ func _refresh_floor() -> void:
 		var h: float = float(rows) * ST + 0.5
 		var ex: float = _title_extra()
 		clears.append(Rect2(-w * 0.5 - 0.22, -h * 0.5 - ex - 0.22, w + 0.44, h + ex + 0.44))
-	for st in [menu_station, subject_station, theme_station, mode_station, album_station, help_station, win_station]:
-		if st != null and (st as Node3D).visible:
-			if st.has_method("clear_rects"):
-				clears.append_array(st.clear_rects())
-				continue
-			var r: Rect2 = st.clear_rect()
-			if r.size.x > 0.0:
-				clears.append(r)
+	for st in stations.values():
+		if (st as Station).visible:
+			clears.append_array((st as Station).clear_rects())
 	floor_cubes.set_clears(clears)
 
 # ---------- Entrada (táctil y ratón) ----------
@@ -1041,18 +963,9 @@ func _up(id: int) -> void:
 
 ## Toque corto en las estaciones: la loseta que hay bajo el dedo.
 func _station_tap(pos: Vector2) -> void:
-	if station == "menu" and menu_station != null:
-		menu_station.tap(pos, cam)
-	elif station == "subjects" and subject_station != null:
-		subject_station.tap(pos, cam)
-	elif station == "themes" and theme_station != null:
-		theme_station.tap(pos, cam)
-	elif station == "mode" and mode_station != null:
-		mode_station.tap(pos, cam)
-	elif station == "album" and album_station != null:
-		album_station.tap(pos, cam)
-	elif station == "win" and win_station != null:
-		win_station.tap(pos, cam)
+	var st: Station = stations.get(station)
+	if st != null:
+		st.tap(pos, cam)
 
 func _pinch_distance() -> float:
 	var k: Array = ptrs.keys()

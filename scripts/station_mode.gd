@@ -1,12 +1,11 @@
 class_name StationMode
-extends Node3D
+extends Station
 ## Estación "¿Cómo quieres jugar?": una mesa entre materias y tablero con dos losetas
 ## grandes (Memoria y Asociación). La cámara llega hasta acá después de elegir una
 ## materia o el recorrido general, y la partida empieza recién al tocar una loseta.
 ## Así el menú queda solo para elegir qué jugar y no mezcla los modos.
 
 signal chosen(mode: String)
-signal sfx(name: String)
 
 # Patrón de las losetas: se relee de `Cards` en cada `build()` para poder ajustarlo en vivo.
 var CARD_W: float = Cards.TILE_W

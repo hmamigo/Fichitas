@@ -57,7 +57,7 @@ Todo ocurre sobre el **mismo suelo de cubos de colores**. No se cambia de pantal
 
 ## Experiencia de uso (UX)
 
-- **Sonido y vibración al tocar**: toda loseta de una estación emite `sfx("tap")`, que suena y vibra corto (duración y amplitud por efecto en `main.VIBE`; menos de ~20 ms casi no se siente en un móvil). `Board` repite la señal de cada estación (`_relay_sfx`) y `main` la reproduce. Al agregar una estación, conectá su señal `sfx` a `Board._relay_sfx`.
+- **Sonido y vibración al tocar**: toda loseta de una estación emite `sfx("tap")`, que suena y vibra corto (duración y amplitud por efecto en `main.VIBE`; menos de ~20 ms casi no se siente en un móvil). `Board` repite la señal de cada estación (`_relay_sfx`) y `main` la reproduce. Al agregar una estación, heredá de `Station` y registrala con `Board._add_station()`, que ya conecta su `sfx` al relé.
 - **Botones con relieve**: los botones 2D (`_enamel_tile` y `Pill`) se hunden al pulsar (se achata el filo inferior, se acorta la sombra y el contenido baja) y vuelven al soltar; las losetas 3D (`Plaque`) suben con un pequeño *squash*. Objetivos táctiles: botón de volver 104 px lógicos y ajustes 92. Las variantes de `Button` y `Pill` tienen estado deshabilitado definido.
 - **Las listas recuerdan dónde estabas**: Materias, Álbum y Cómo jugar guardan desplazamiento y zoom al cambiar de estación (`Board._view_mem`) y los restauran al volver; la primera visita empieza por arriba. El valor guardado se recorta solo con los límites de la mesa, así que nunca queda fuera.
 - **Aviso de desplazamiento**: la primera vez que se abre una lista larga, `main._show_pan_hint()` muestra "Deslizá para recorrer y usá dos dedos para acercar." y lo recuerda en `Progress.data["hint"]`.
@@ -171,7 +171,8 @@ Fichitas/
 | Archivo | Rol |
 |---|---|
 | `main.gd` | Orquesta estados, niveles, guardado y vuelos de cámara; conecta las señales. |
-| `board.gd` | El mundo 3D: cámara, entorno, suelo, entrada táctil, fichas y reglas de los dos modos. Emite `won`, `pair_done` y `sfx` (repite el de las estaciones). Guarda las estaciones, el encuadre (pose, paneo, huecos del suelo), el avance de la partida y dónde quedó cada lista. |
+| `board.gd` | El mundo 3D: cámara, entorno, suelo, entrada táctil, fichas y reglas de los dos modos. Emite `won`, `pair_done` y `sfx` (repite el de las estaciones). Guarda las estaciones en un registro (`stations`, por nombre: pose, paneo, visibilidad, suelo y toque recorren el registro y no hay una rama por estación), el encuadre (pose, paneo, huecos del suelo), el avance de la partida y dónde quedó cada lista. |
+| `station.gd` | Base de todas las mesas del mundo (`Station`): el contrato común (encuadre, paneo, desplazamiento inicial, huecos del suelo, toque y si recuerda la vista) con valores neutros. Cada estación sobrescribe solo lo que cambia. |
 | `station_menu.gd` | Mesa del menú: rótulo "Menú principal" y las losetas Jugar, Recorrido general y Álbum. |
 | `station_subjects.gd` | Mesas de materias por grupo, con recorrido general y repaso. |
 | `flat_label.gd` | Rótulo plano 3D (no se toca) pintado sobre la mesa; su contenido lo dibuja `Cards.label`. `FlatLabel.make()` lo crea ya horneado y `update()` cambia el contenido sin parpadeo (doble búfer). |

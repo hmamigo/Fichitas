@@ -1,5 +1,5 @@
 class_name StationMenu
-extends Node3D
+extends Station
 ## Mesa del menú: las cuatro acciones principales (materias, recorrido general, cómo
 ## jugar y álbum) como losetas 3D. Los modos de juego ya no viven acá: se eligen en la
 ## estación `StationMode`, justo antes de empezar la partida.
@@ -9,7 +9,6 @@ signal open_subjects
 signal play_general
 signal open_help
 signal open_album
-signal sfx(name: String)
 
 # Patrón de las losetas: se relee de `Cards` en cada `build()` para poder ajustarlo en vivo.
 var CARD_W: float = Cards.TILE_W

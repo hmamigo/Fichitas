@@ -1,5 +1,5 @@
 class_name StationAlbum
-extends Node3D
+extends Station
 ## Mesas del álbum: una mesa por categoría (Peques, Exploradores, Nerds), como en Materias,
 ## cada una con su rótulo plano arriba y el marco de su color. Dentro de cada mesa va una
 ## sección por materia (rótulo plano con nombre, dominadas y barra) y las parejas como fichas
@@ -8,7 +8,6 @@ extends Node3D
 
 signal opened(pair: Dictionary)   # tocó una pareja dominada: {id, a, b, fact, stage, subject}
 signal hint(text: String)         # tocó una pareja todavía no dominada
-signal sfx(name: String)
 
 const COLS := 6                  # fichas por fila (3 parejas)
 static var PITCH := 0.9          # casilla de cada ficha en el mundo
@@ -228,3 +227,7 @@ func tap(pos: Vector2, cam: Camera3D) -> void:
 		hint.emit("Aún no está dominada: juégala en %s." % subject)
 	else:
 		hint.emit("Aún no está dominada. Juega sus parejas para descubrirla.")
+
+## Recuerda dónde quedó la vista al salir (`Board._view_mem`).
+func remembers_view() -> bool:
+	return true
