@@ -19,12 +19,15 @@ func _run() -> void:
 	if mults.is_empty():
 		mults = [1, 5, 10]
 	var t0: int = Time.get_ticks_msec()
-	var packs: Array = Packs.load_all()
-	var load_ms: int = Time.get_ticks_msec() - t0
+	var catalog: Array = Packs.load_catalog()
+	var cat_ms: int = Time.get_ticks_msec() - t0
 	var pairs: int = 0
-	for p in packs:
+	for p in catalog:
 		pairs += (p["pairs"] as Array).size()
-	print("CARGA      paquetes=%d parejas=%d  load_all=%d ms" % [packs.size(), pairs, load_ms])
+	var t_load: int = Time.get_ticks_msec()
+	var packs: Array = Packs.load_all()
+	var load_ms: int = Time.get_ticks_msec() - t_load
+	print("CARGA      paquetes=%d parejas=%d  catalogo=%d ms  load_all=%d ms" % [catalog.size(), pairs, cat_ms, load_ms])
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	for i in 4:

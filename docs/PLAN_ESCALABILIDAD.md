@@ -1,6 +1,6 @@
 # Plan de escalabilidad: de 19 a unos 200 temas
 
-Estado: **propuesta aprobada en conversación (30 de noviembre de 2026)**. Objetivo declarado por el autor: unos **200 temas** en uno o dos años. Nada de lo descrito aquí está implementado todavía, salvo la sonda de medición (`tools/probe_escala.gd`) y el test de contenido (F7a, `tests/test_catalog.gd`).
+Estado: **propuesta aprobada en conversación (30 de noviembre de 2026)**. Objetivo declarado por el autor: unos **200 temas** en uno o dos años. Nada de lo descrito aquí está implementado todavía, salvo la sonda de medición (`tools/probe_escala.gd`), el test de contenido (F7a, `tests/test_catalog.gd`) y el catálogo liviano con carga perezosa (F1).
 
 Este documento sirve para retomar el trabajo en cualquier momento: explica por qué hay que reestructurar (con mediciones), cómo debe quedar el proyecto, en qué orden hacerlo, qué archivos se tocan en cada paso y cómo saber que cada paso salió bien. Las cifras marcadas como *estimación* o *propuesta* son juicio de diseño, no mediciones.
 
@@ -9,7 +9,7 @@ Este documento sirve para retomar el trabajo en cualquier momento: explica por q
 - **Problema:** hoy cada pantalla de lista (Materias, Álbum) es una mesa larga que muestra todo a la vez, y todas las texturas se cargan al arrancar. Con 10 veces más contenido, el Álbum tendría 3 680 fichas 3D y el suelo de cubos pasaría de 9 600 a 73 000 instancias. En un móvil modesto eso no corre.
 - **Solución en una frase:** *toda lista tiene un tamaño acotado* (navegación Categoría → Materia → Tema, y el Álbum con la misma jerarquía) y *solo se carga lo que se va a usar* (catálogo liviano + texturas bajo demanda).
 - **Riesgo aparte, y grande:** el **tamaño de la app**. Con el formato de textura actual cada pareja pesa unos 0,35 MB; 200 temas serían unos 680 MB, muy por encima del límite de 200 MB del módulo base de Google Play. Hay que resolverlo antes de llegar a unos 50 temas (ver sección 6).
-- **Orden recomendado:** F0 sonda (hecha) → F7a test de contenido (hecha) → F1 catálogo y carga perezosa → F2 registro de estaciones → F3 navegación por niveles → F4 Álbum jerárquico → F5 recorridos y "Continuar" → F6 tamaño y distribución → F7b herramientas de contenido. F8 (suelo que sigue a la cámara) solo si hace falta.
+- **Orden recomendado:** F0 sonda (hecha) → F7a test de contenido (hecha) → F1 catálogo y carga perezosa (hecha) → F2 registro de estaciones → F3 navegación por niveles → F4 Álbum jerárquico → F5 recorridos y "Continuar" → F6 tamaño y distribución → F7b herramientas de contenido. F8 (suelo que sigue a la cámara) solo si hace falta.
 - **No se rompe nada guardado:** los ids de paquete y de pareja y el formato de `progress.json` se conservan (solo se agregan claves).
 
 | Fase | Qué | Tamaño | Visible para el jugador |
@@ -263,16 +263,16 @@ Una guarda barata que protege todo lo demás mientras se agrega contenido.
 - `tests/run_tests.gd`: dejar de fijar "19 paquetes / 184 parejas"; contar desde `index.json`.
 - Criterio: pasa hoy con el contenido actual; falla si se agrega un paquete mal formado.
 
-### F1. Catálogo liviano y carga perezosa
+### F1. Catálogo liviano y carga perezosa (hecha)
 
 Objetivo: arrancar sin cargar ninguna imagen de paquetes, y cargarlas al jugar o abrir el Álbum.
 
-- `scripts/packs.gd`: `load_catalog()`, `hydrate()`, `release()` (4.2); `load_all()` como envoltorio temporal.
-- `scripts/main.gd`: `packs` pasa a ser el catálogo. `_prepare()` hidrata las parejas elegidas; `_go_album()` y el diálogo de dato curioso hidratan solo lo que muestran; `_on_pack_file()` recarga el catálogo.
-- `scripts/levels.gd`: sin cambios funcionales (usa ids); revisar que ninguna ruta lea `pr["a"]`.
+- `scripts/packs.gd`: `load_catalog()`, `hydrate()`, `release()`; `load_all()` queda como envoltorio temporal para pruebas, taller y sonda.
+- `scripts/main.gd`: `packs` es el catálogo. `_prepare()` hidrata las parejas elegidas (y `_play_review()` las del repaso); `_go_album()` hidrata las materias abiertas y suelta las del álbum anterior; `_help_pairs()` hidrata las dos fichas de ejemplo; `_on_pack_file()` recarga el catálogo.
+- `scripts/levels.gd`: sin cambios funcionales (usa ids).
 - Paquetes externos (`pack_import.gd`): sin cambio de formato; se hidratan desde `user://`.
 - Pruebas: `test_packs` (importación y reemplazo siguen igual), `test_catalog` (0 texturas tras `_ready`), `test_game`/`test_rounds` (las parejas que reciben ya vienen hidratadas), `test_flow` y `test_review`.
-- Criterio de aceptación: tras `_ready()` no hay texturas de paquetes cargadas; jugar un nivel, la victoria y el Álbum se ven idénticos; la sonda muestra un tiempo de carga de catálogo muy inferior al de `load_all`.
+- Criterio de aceptación: tras `_ready()` no hay texturas de paquetes cargadas; jugar un nivel, la victoria y el Álbum se ven idénticos; la sonda muestra un tiempo de carga de catálogo muy inferior al de `load_all` (7 ms contra 269 ms en escritorio, Apéndice A).
 - Riesgos: un tirón al empezar el nivel (mitigar con la precarga durante el paso de modo); una ruta que olvida hidratar (la prueba la detecta porque `a`/`b` serían `null`).
 - Prueba en el móvil: arranque, jugar un nivel de cada categoría, Álbum.
 
@@ -406,7 +406,7 @@ Convenciones propuestas para mantener el catálogo ordenado:
 
 **Nuevas:**
 
-- `test_catalog` (F7a): validez del contenido y topes de lista (hecho); sin texturas cargadas al arrancar (se agrega con F1).
+- `test_catalog` (F7a): validez del contenido, topes de lista y que el arranque no cargue texturas de paquetes (F1).
 - `test_nav` (F3): recorrido completo y Atrás paso a paso, textos del botón, memoria de la vista, y presupuestos con el catálogo sintético de 200 temas.
 - Un generador de catálogo sintético reutilizable por las pruebas (200 paquetes de 10 parejas con una imagen mínima compartida), para no depender de contenido real.
 
@@ -473,6 +473,8 @@ ALBUM x10  paquetes=190 fichas=3680 alto_mesa=1009 u  suelo=73322 cubos  constru
 
 Peso de texturas (formato ETC2 de `.godot/imported`): 368 imágenes, 64,3 MB, 175 KB por imagen, ~0,35 MB por pareja; PNG fuente 7,6 MB; 19 paquetes con 8 a 12 parejas (media 9,7).
 
+Tras F1, la misma sonda separa el catálogo de las texturas: `CARGA paquetes=19 parejas=184 catalogo=7 ms load_all=269 ms` (escritorio, sin GPU).
+
 ## Apéndice B. Dónde toca el código
 
 Para F2, los puntos de `scripts/board.gd` que hoy enumeran estaciones (los números de línea cambian; buscar por el nombre):
@@ -485,7 +487,7 @@ Para F2, los puntos de `scripts/board.gd` que hoy enumeran estaciones (los núme
 - `_fit_floor_depth()` y `_refresh_floor()`.
 - `_station_tap()`.
 
-Para F1, los puntos de `scripts/main.gd` que leen `p["pairs"]` con texturas: `_go_album()`, `_prepare()`/`_start()`, `_doms()`, el diálogo de dato curioso y `_on_pack_file()`; y `Levels`/`Progress` solo usan ids.
+F1 (hecha) tocó `scripts/packs.gd` (catálogo, `hydrate`, `release`), `scripts/main.gd` (`_prepare`, `_play_review`, `_go_album`, `_help_pairs`, `_on_pack_file`) y la prueba `tests/test_catalog.gd`; `Levels` y `Progress` solo usan ids.
 
 ## Apéndice C. Glosario
 

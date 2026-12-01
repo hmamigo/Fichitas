@@ -81,10 +81,12 @@ static func top_level(packs: Array, groups: Array) -> Array:
 			out.append({"group": group_by_id(groups, gid), "packs": kids})
 	return out
 
+## Catálogo: solo JSON y rutas, sin cargar ninguna imagen. Se mantiene en memoria todo el
+## tiempo; las texturas se piden con `hydrate()` cuando se van a mostrar (F1).
 ## Oficiales primero y luego los externos; un externo con id oficial se ignora.
 ## El resultado va agrupado por categoría (Peques, Exploradores, Nerds) y, dentro de cada una,
 ## en el orden de `index.json`.
-static func load_all() -> Array:
+static func load_catalog() -> Array:
 	var out: Array = _load_official()
 	var taken: Array = official_ids()
 	for p in _load_external():
@@ -98,6 +100,38 @@ static func load_all() -> Array:
 			if p["category"] == c["id"]:
 				grouped.append(p)
 	return grouped
+
+## Envoltorio temporal de F1: catálogo + todas las texturas. Lo usan las pruebas, el taller
+## de desarrollo y la sonda; el juego arranca con `load_catalog()`.
+static func load_all() -> Array:
+	var packs: Array = load_catalog()
+	for p in packs:
+		p["pairs"] = hydrate(p["pairs"])
+	return packs
+
+## Texturas de las parejas del catálogo, bajo demanda. Devuelve copias con "a" y "b";
+## las parejas cuya imagen no se pueda leer quedan fuera.
+static func hydrate(pairs: Array) -> Array:
+	var out: Array = []
+	for pr in pairs:
+		if not (pr is Dictionary):
+			continue
+		var d: Dictionary = (pr as Dictionary).duplicate()
+		var a: Texture2D = _texture(str(d.get("a_path", "")))
+		var b: Texture2D = _texture(str(d.get("b_path", "")))
+		if a == null or b == null:
+			continue
+		d["a"] = a
+		d["b"] = b
+		out.append(d)
+	return out
+
+## Suelta las texturas de parejas hidratadas: el motor las libera cuando nadie más las usa.
+static func release(pairs: Array) -> void:
+	for pr in pairs:
+		if pr is Dictionary:
+			(pr as Dictionary).erase("a")
+			(pr as Dictionary).erase("b")
 
 static func official_ids() -> Array:
 	var idx = _read_json(OFFICIAL_DIR + "index.json")
@@ -128,12 +162,9 @@ static func _load_pack(base: String, external: bool):
 	var pairs: Array = []
 	var k: int = 0
 	for p in (j as Dictionary).get("pairs", []):
-		var ta: Texture2D = _texture(base + str(p["a"]), external)
-		var tb: Texture2D = _texture(base + str(p["b"]), external)
-		if ta == null or tb == null:
-			continue
 		var pid: String = "%s:%s" % [j["id"], p.get("id", k)]
-		pairs.append({"id": pid, "a": ta, "b": tb, "fact": p.get("fact", "")})
+		pairs.append({"id": pid, "a_path": base + str(p["a"]), "b_path": base + str(p["b"]),
+			"fact": p.get("fact", "")})
 		k += 1
 	return {"id": j["id"], "name": j.get("name", j["id"]), "unlock": int(j.get("unlock", 1)),
 		"category": valid_category(str(j.get("category", ""))), "group": str(j.get("group", "")),
@@ -141,8 +172,10 @@ static func _load_pack(base: String, external: bool):
 		"external": external, "pairs": pairs}
 
 ## Las imágenes oficiales están importadas por el editor; las externas se leen del disco.
-static func _texture(path: String, external: bool) -> Texture2D:
-	if not external:
+static func _texture(path: String) -> Texture2D:
+	if path.is_empty():
+		return null
+	if not path.begins_with("user://"):
 		return load(path) as Texture2D
 	var img := Image.load_from_file(path)
 	if img == null or img.is_empty():

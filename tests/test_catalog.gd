@@ -8,6 +8,7 @@ const ID_CHARS := "abcdefghijklmnopqrstuvwxyz0123456789_-"
 const EXTS := ["png", "jpg", "jpeg", "webp"]
 
 var fails: int = 0
+var image_paths: Array = []   # imágenes oficiales, para comprobar que el arranque no las carga
 
 func check(ok: bool, msg: String) -> void:
 	print(("  OK   " if ok else "  FALLA ") + msg)
@@ -118,9 +119,14 @@ func _pairs_error(base: String, raw: Array) -> String:
 			var sz: Vector2i = _image_side(path)
 			if sz != Vector2i(SIDE, SIDE):
 				return "«%s» mide %dx%d (debe ser %dx%d)" % [img, sz.x, sz.y, SIDE, SIDE]
+			if not image_paths.has(path):
+				image_paths.append(path)
 	return ""
 
 func _init() -> void:
+	_run()
+
+func _run() -> void:
 	print("Índice")
 	var idx = JSON.parse_string(FileAccess.get_file_as_string(Packs.OFFICIAL_DIR + "index.json"))
 	var ids: Array = []
@@ -204,6 +210,29 @@ func _init() -> void:
 		if not ids.has(d):
 			orphans += " " + d
 	check(orphans.is_empty(), "todas las carpetas de packs/ están en index.json%s" % orphans)
+
+	print("Arranque sin texturas")
+	Progress.path = "user://test_catalog_progress.json"
+	PackImport.dir = "user://test_catalog_packs"   # sin paquetes externos del usuario
+	if FileAccess.file_exists(Progress.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Progress.path))
+	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+	for i in 3:
+		await process_frame
+	var with_tex: int = 0
+	for p in main.packs:
+		for pr in p["pairs"]:
+			if (pr as Dictionary).has("a") or (pr as Dictionary).has("b"):
+				with_tex += 1
+	var cached: int = 0
+	for path in image_paths:
+		if ResourceLoader.has_cached(path):
+			cached += 1
+	check(with_tex == 0, "el catálogo arranca sin texturas de parejas (%d)" % with_tex)
+	check(cached == 0, "ninguna de las %d imágenes de paquete quedó cargada" % image_paths.size())
+	main.queue_free()
+	await process_frame
 
 	print("Resultado: %s" % ("TODO OK" if fails == 0 else "%d fallos" % fails))
 	quit(0 if fails == 0 else 1)

@@ -33,12 +33,13 @@ var _pack_dialog: FileDialog
 # Sesión preparada para el paso "¿Cómo quieres jugar?".
 var _pending_pairs: Array = []
 var _pending_label: String = ""
+var _album_pairs: Array = []       # parejas hidratadas que muestra el álbum (para soltarlas)
 var _mode_from: int = S.SUBJECTS   # estación a la que vuelve "Atrás" desde el modo
 
 func _ready() -> void:
 	Progress.load_data()
 	groups = Packs.load_groups()
-	packs = Packs.load_all()
+	packs = Packs.load_catalog()
 	audio = GameAudio.new()
 	add_child(audio)
 	audio.enabled = bool(Progress.data["sound"])
@@ -300,17 +301,23 @@ func _help_pairs() -> Array:
 	var p: Dictionary = _pack("ani")
 	if p.is_empty() and not packs.is_empty():
 		p = packs[0]
-	return (p["pairs"] as Array).slice(0, 2) if not p.is_empty() else []
+	return Packs.hydrate((p["pairs"] as Array).slice(0, 2)) if not p.is_empty() else []
 
 ## Álbum: mesa 3D con todas las parejas de cada materia; las dominadas, boca arriba.
+## Las texturas se cargan acá, solo de las materias abiertas, y se sueltan al volver a armarlo.
 func _go_album() -> void:
 	state = S.ALBUM
+	Packs.release(_album_pairs)
+	_album_pairs = []
+	board.album_station.clear()   # suelta las fichas (y texturas) del álbum anterior
 	var data: Array = []
 	for p in packs:
 		var locked: bool = not Levels.is_open(p)
 		var pairs: Array = []
 		if not locked:
-			for pr in p["pairs"]:
+			var shown: Array = Packs.hydrate(p["pairs"])
+			_album_pairs.append_array(shown)
+			for pr in shown:
 				pairs.append({"id": pr["id"], "a": pr["a"], "b": pr["b"], "fact": str(pr.get("fact", "")),
 					"stage": Progress.pair_stage(pr["id"])})
 		data.append({"id": p["id"], "name": p["name"], "icon": UiTheme.pack_icon(p["id"]),
@@ -350,7 +357,8 @@ func _on_pack_file(path: String) -> void:
 	if not bool(res["ok"]):
 		ui.toast(str(res["error"]))
 		return
-	packs = Packs.load_all()
+	packs = Packs.load_catalog()
+	groups = Packs.load_groups()
 	_go_subjects()  # redibuja la lista con la materia nueva
 	ui.toast("«%s» agregada: %d parejas." % [res["name"], res["pairs"]])
 
@@ -385,8 +393,13 @@ func _prepare(sid: String) -> bool:
 		label = "%s · Nivel %d" % [p["name"], cur_level]
 	if pairs.size() < 3:
 		return false
+	var hydrated: Array = Packs.hydrate(pairs)
+	if hydrated.size() < 3:
+		return false
 	cur_last = cur_level >= last_level
-	_pending_pairs = pairs
+	Packs.release(_pending_pairs)
+	Packs.release(cur_pairs)
+	_pending_pairs = hydrated
 	_pending_label = label
 	return true
 
@@ -440,11 +453,16 @@ func _play_review() -> void:
 	var due: Array = Levels.due_pairs(packs)
 	if due.size() < 3:
 		return
+	var chosen: Array = Packs.hydrate(due.slice(0, mini(10, due.size())))
+	if chosen.size() < 3:
+		return
+	Packs.release(_pending_pairs)
+	Packs.release(cur_pairs)
 	cur_review = true
 	cur_sid = ""
 	cur_level = 0
 	cur_last = true
-	_pending_pairs = due.slice(0, mini(10, due.size()))
+	_pending_pairs = chosen
 	_pending_label = "Repaso"
 	_go_mode(S.SUBJECTS)
 
@@ -554,3 +572,13 @@ func _on_back() -> void:
 		S.ALBUM:
 			if not ui.close_fact():
 				_go_menu()
+				_release_album_later()
+
+## Suelta las texturas del álbum recién al terminar el vuelo de salida: si se vaciara en el
+## acto, la mesa desaparecería mientras la cámara todavía la está dejando atrás.
+func _release_album_later() -> void:
+	await get_tree().create_timer(1.0).timeout
+	if state != S.ALBUM:
+		Packs.release(_album_pairs)
+		_album_pairs = []
+		board.album_station.clear()

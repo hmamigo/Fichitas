@@ -56,6 +56,19 @@ func _init() -> void:
 	check(not found.is_empty() and int(found["unlock"]) == PackImport.NO_UNLOCK, "sin unlock no entra al recorrido general")
 	check(not found.is_empty() and found["pairs"][0]["fact"] == "Dato 0" and found["pairs"][0]["a"] != null, "conserva el dato curioso y las imágenes")
 	check(not found.is_empty() and not bool(found["premium"]), "un paquete externo nunca es de pago")
+	print("Catálogo y carga bajo demanda")
+	var catalog: Array = Packs.load_catalog()
+	var cat_found: Dictionary = {}
+	for p in catalog:
+		if p["id"] == "historia":
+			cat_found = p
+	check(not cat_found.is_empty() and (cat_found["pairs"] as Array).size() == 4, "el catálogo trae el externo sin cargar imágenes")
+	check(not cat_found.is_empty() and str(cat_found["pairs"][0]["a_path"]).begins_with("user://")
+		and not (cat_found["pairs"][0] as Dictionary).has("a"), "las parejas del catálogo guardan solo rutas")
+	var hydrated: Array = Packs.hydrate(cat_found["pairs"])
+	check(hydrated.size() == 4 and hydrated[0]["a"] is Texture2D and (hydrated[0]["a"] as Texture2D).get_width() == 64, "hydrate carga las imágenes del externo")
+	Packs.release(hydrated)
+	check(not (hydrated[0] as Dictionary).has("a") and not (hydrated[0] as Dictionary).has("b"), "release suelta las texturas")
 	var all_ids: Array = []
 	var cat_idx: Array = []
 	var order_ok: bool = true
