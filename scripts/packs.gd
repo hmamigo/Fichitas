@@ -17,6 +17,11 @@ const CATEGORIES := [
 const GROUPS_FILE := "res://packs/groups.json"
 const DEFAULT_CATEGORY := "exploradores"   # sin categoría (o desconocida), p. ej. un paquete propio
 
+## Topes del catálogo (docs/PLAN_ESCALABILIDAD.md): ninguna lista muestra más de MAX_LIST losetas
+## y ninguna materia agrupa más de MAX_THEMES temas. `tests/test_catalog.gd` falla si se pasan.
+const MAX_LIST := 15
+const MAX_THEMES := 12
+
 ## `id` si es una categoría conocida; si no, la categoría por omisión.
 static func valid_category(id: String) -> String:
 	for c in CATEGORIES:

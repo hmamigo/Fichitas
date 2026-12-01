@@ -57,16 +57,26 @@ func _init() -> void:
 		fcirc = maxf(fcirc, Vector2(p.x, p.z).length())
 	check(absf(fcirc - 0.74) < 0.005 and _tris_ok(rcir), "anillo circular por omisión")
 	print("Paquetes")
+	var ids: Array = Packs.official_ids()
+	var expected_pairs: int = 0
+	for id in ids:
+		var j = JSON.parse_string(FileAccess.get_file_as_string(Packs.OFFICIAL_DIR + str(id) + "/pack.json"))
+		if j is Dictionary:
+			expected_pairs += ((j as Dictionary).get("pairs", []) as Array).size()
 	var packs: Array = Packs.load_all()
 	var total: int = 0
+	var found: int = 0
 	var tex_ok: bool = true
 	for p in packs:
+		if bool(p["external"]):
+			continue
+		found += 1
 		total += (p["pairs"] as Array).size()
 		for pr in p["pairs"]:
 			if not (pr["a"] is Texture2D) or (pr["a"] as Texture2D).get_width() != 512:
 				tex_ok = false
-	check(packs.size() == 19, "19 paquetes (%d)" % packs.size())
-	check(total == 184, "184 parejas (%d)" % total)
+	check(found == ids.size(), "%d paquetes oficiales según index.json (%d)" % [ids.size(), found])
+	check(total == expected_pairs, "%d parejas según index.json (%d)" % [expected_pairs, total])
 	check(tex_ok, "texturas 512x512 cargadas")
 	print("Resultado: %s" % ("TODO OK" if fails == 0 else "%d fallos" % fails))
 	quit(0 if fails == 0 else 1)

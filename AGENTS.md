@@ -144,7 +144,7 @@ Cada materia vive en `packs/<id>/pack.json`:
 - No tocar la carpeta `.godot/` ni archivos generados.
 - Antes de reorganizar escenas o scripts, explicar el plan.
 - Para depurar en Android se usa ADB inalámbrico.
-- **Crecimiento del catálogo**: el plan para llegar a unos 200 temas (listas acotadas, carga perezosa de texturas, tamaño de la app) está en `docs/PLAN_ESCALABILIDAD.md`. Antes de agregar una estación, una lista larga o algo que cargue paquetes, leerlo y respetar sus presupuestos (≤ 15 losetas por lista, ≤ 7 500 cubos de suelo, ninguna textura de paquete cargada al arrancar).
+- **Crecimiento del catálogo**: el plan para llegar a unos 200 temas (listas acotadas, carga perezosa de texturas, tamaño de la app) está en `docs/PLAN_ESCALABILIDAD.md`. Antes de agregar una estación, una lista larga o algo que cargue paquetes, leerlo y respetar sus presupuestos (≤ 15 losetas por lista, ≤ 7 500 cubos de suelo, ninguna textura de paquete cargada al arrancar). `tests/test_catalog.gd` comprueba el contenido y los topes de lista (`Packs.MAX_LIST` y `Packs.MAX_THEMES`).
 
 ## Estructura del proyecto
 
@@ -237,6 +237,7 @@ godot --headless --path . --script res://tests/test_groups.gd
 godot --headless --path . --script res://tests/test_flow.gd
 godot --headless --path . --script res://tests/test_review.gd
 godot --headless --path . --script res://tests/test_packs.gd
+godot --headless --path . --script res://tests/test_catalog.gd
 godot --headless --path . --script res://tests/test_floor.gd
 godot --headless --path . --script res://tests/test_ui_menu.gd
 godot --headless --path . --script res://tests/test_tuning.gd
@@ -244,13 +245,14 @@ godot --headless --path . --script res://tests/test_tuning.gd
 
 | Prueba | Qué cubre |
 |---|---|
-| `run_tests` | Malla de ficha y carga de los 19 paquetes oficiales. |
+| `run_tests` | Malla de ficha y carga de los paquetes oficiales (las cifras salen de `packs/index.json`). |
 | `test_game` | Reglas del tablero: parejas (por toque), victoria, chispas y nivel de 24 parejas (4 rondas de 6). |
 | `test_groups` | Materias con temas: datos (`apply_groups`, `top_level`), vuelo a la mesa de temas (a la derecha de las materias) y de regreso, botón de volver, Atrás paso a paso y recuperación del desplazamiento. |
 | `test_rounds` | Reparto en rondas (`Levels.round_sizes`), 2 columnas, límites de desplazamiento vertical, paso entre rondas con el contador acumulado y `won` una sola vez. |
 | `test_flow` | Flujo completo: menú → materias → modo → tablero → victoria → álbum, encuadre de cámara, cobertura del suelo en los extremos de las listas, contador de parejas, memoria de la posición de las listas y guardado. |
 | `test_review` | Repaso espaciado, calendario, sesión de repaso y sonidos. |
 | `test_packs` | Importación de paquetes externos: validación, imágenes, reemplazo y borrado. |
+| `test_catalog` | Contenido oficial: `index.json`, cada `pack.json` (formato, id, 3 a 60 parejas con ids únicos, imágenes 512×512, dato ≤ 300 caracteres, categoría y materia válidas) y `groups.json`; además, que ninguna lista supere `Packs.MAX_LIST` (15) ni una materia `Packs.MAX_THEMES` (12) temas. |
 | `test_floor` | Suelo de cubos: presupuesto de instancias, solo cubos medianos y grandes, relieve ya pegado a la mesa sin tocarla, cubos más profundos lejos, distancia vertical y plano lejano. En headless Godot no guarda las transformaciones del `MultiMesh`, así que la prueba lee los datos propios del suelo (`_cells`, `_heights`); el aspecto se revisa con capturas. |
 | `test_ui_menu` | Estado visible de sonido y vibración; sus etiquetas cambian al activarlos o desactivarlos. |
 | `test_tuning` | Perillas del taller: claves únicas, cada clave existe como `static var` en su script (así se puede buscar) y escribir un valor lo devuelve igual, sin recortes. |

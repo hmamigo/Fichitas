@@ -1,6 +1,6 @@
 # Plan de escalabilidad: de 19 a unos 200 temas
 
-Estado: **propuesta aprobada en conversación (30 de noviembre de 2026)**. Objetivo declarado por el autor: unos **200 temas** en uno o dos años. Nada de lo descrito aquí está implementado todavía, salvo la sonda de medición (`tools/probe_escala.gd`).
+Estado: **propuesta aprobada en conversación (30 de noviembre de 2026)**. Objetivo declarado por el autor: unos **200 temas** en uno o dos años. Nada de lo descrito aquí está implementado todavía, salvo la sonda de medición (`tools/probe_escala.gd`) y el test de contenido (F7a, `tests/test_catalog.gd`).
 
 Este documento sirve para retomar el trabajo en cualquier momento: explica por qué hay que reestructurar (con mediciones), cómo debe quedar el proyecto, en qué orden hacerlo, qué archivos se tocan en cada paso y cómo saber que cada paso salió bien. Las cifras marcadas como *estimación* o *propuesta* son juicio de diseño, no mediciones.
 
@@ -9,7 +9,7 @@ Este documento sirve para retomar el trabajo en cualquier momento: explica por q
 - **Problema:** hoy cada pantalla de lista (Materias, Álbum) es una mesa larga que muestra todo a la vez, y todas las texturas se cargan al arrancar. Con 10 veces más contenido, el Álbum tendría 3 680 fichas 3D y el suelo de cubos pasaría de 9 600 a 73 000 instancias. En un móvil modesto eso no corre.
 - **Solución en una frase:** *toda lista tiene un tamaño acotado* (navegación Categoría → Materia → Tema, y el Álbum con la misma jerarquía) y *solo se carga lo que se va a usar* (catálogo liviano + texturas bajo demanda).
 - **Riesgo aparte, y grande:** el **tamaño de la app**. Con el formato de textura actual cada pareja pesa unos 0,35 MB; 200 temas serían unos 680 MB, muy por encima del límite de 200 MB del módulo base de Google Play. Hay que resolverlo antes de llegar a unos 50 temas (ver sección 6).
-- **Orden recomendado:** F0 sonda (hecha) → F7a test de contenido → F1 catálogo y carga perezosa → F2 registro de estaciones → F3 navegación por niveles → F4 Álbum jerárquico → F5 recorridos y "Continuar" → F6 tamaño y distribución → F7b herramientas de contenido. F8 (suelo que sigue a la cámara) solo si hace falta.
+- **Orden recomendado:** F0 sonda (hecha) → F7a test de contenido (hecha) → F1 catálogo y carga perezosa → F2 registro de estaciones → F3 navegación por niveles → F4 Álbum jerárquico → F5 recorridos y "Continuar" → F6 tamaño y distribución → F7b herramientas de contenido. F8 (suelo que sigue a la cámara) solo si hace falta.
 - **No se rompe nada guardado:** los ids de paquete y de pareja y el formato de `progress.json` se conservan (solo se agregan claves).
 
 | Fase | Qué | Tamaño | Visible para el jugador |
@@ -110,7 +110,7 @@ Agregar la estación de temas obligó a tocar `board.gd` en unos diez puntos (va
 
 Estas pruebas se rompen por diseño al crecer el catálogo o cambiar la navegación y habrá que actualizarlas en la fase correspondiente:
 
-- `tests/run_tests.gd`: "19 paquetes" y "184 parejas" (fijos; conviene derivarlos de `packs/index.json`).
+- `tests/run_tests.gd`: cifras derivadas de `packs/index.json` (F7a).
 - `tests/test_flow.gd`: 18 losetas en Materias, `_open_group("matematicas")`, estaciones y distancias.
 - `tests/test_review.gd`: 19 losetas en Materias.
 - `tests/test_groups.gd`: mesa de temas y botón de volver.
@@ -255,11 +255,11 @@ Cada fase termina con un parche, sus pruebas en verde, `AGENTS.md` al día y una
 
 `tools/probe_escala.gd` y este archivo. Criterio: las cifras de la sección 2 se reproducen.
 
-### F7a. Test de contenido (conviene hacerlo antes que F1)
+### F7a. Test de contenido (hecha)
 
 Una guarda barata que protege todo lo demás mientras se agrega contenido.
 
-- Archivo nuevo `tests/test_catalog.gd`: recorre `packs/index.json` y valida cada `pack.json` (formato, `id` único y válido, 3 a 60 parejas, ids de pareja únicos, imágenes existentes y de 512×512 para los oficiales, `fact` ≤ 300 caracteres, `category` y `group` válidos) y, sobre el árbol de 4.1, que **ninguna lista supere `MAX_LIST`** y que ninguna materia tenga más de 12 temas.
+- Archivo nuevo `tests/test_catalog.gd`: recorre `packs/index.json` y valida cada `pack.json` (formato, `id` único y válido, 3 a 60 parejas, ids de pareja únicos, imágenes existentes y de 512×512 para los oficiales, `fact` ≤ 300 caracteres, `category` y `group` válidos) y, sobre el árbol de 4.1, que **ninguna lista supere `MAX_LIST`** y que ninguna materia tenga más de 12 temas. Los topes viven en `Packs.MAX_LIST` (15) y `Packs.MAX_THEMES` (12).
 - `tests/run_tests.gd`: dejar de fijar "19 paquetes / 184 parejas"; contar desde `index.json`.
 - Criterio: pasa hoy con el contenido actual; falla si se agrega un paquete mal formado.
 
@@ -406,7 +406,7 @@ Convenciones propuestas para mantener el catálogo ordenado:
 
 **Nuevas:**
 
-- `test_catalog` (F7a): validez del contenido, topes de lista, sin texturas cargadas al arrancar.
+- `test_catalog` (F7a): validez del contenido y topes de lista (hecho); sin texturas cargadas al arrancar (se agrega con F1).
 - `test_nav` (F3): recorrido completo y Atrás paso a paso, textos del botón, memoria de la vista, y presupuestos con el catálogo sintético de 200 temas.
 - Un generador de catálogo sintético reutilizable por las pruebas (200 paquetes de 10 parejas con una imagen mínima compartida), para no depender de contenido real.
 
