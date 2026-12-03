@@ -1,6 +1,6 @@
 # Plan de escalabilidad: de 19 a unos 200 temas
 
-Estado: **propuesta aprobada en conversación (30 de noviembre de 2026)**. Objetivo declarado por el autor: unos **200 temas** en uno o dos años. Nada de lo descrito aquí está implementado todavía, salvo la sonda de medición (`tools/probe_escala.gd`), el test de contenido (F7a, `tests/test_catalog.gd`) el catálogo liviano con carga perezosa (F1) y el registro de estaciones de `Board` (F2).
+Estado: **propuesta aprobada en conversación (30 de noviembre de 2026)**. Objetivo declarado por el autor: unos **200 temas** en uno o dos años. Nada de lo descrito aquí está implementado todavía, salvo la sonda de medición (`tools/probe_escala.gd`), el test de contenido (F7a, `tests/test_catalog.gd`) el catálogo liviano con carga perezosa (F1) el registro de estaciones de `Board` (F2) y la navegación por niveles (F3).
 
 Este documento sirve para retomar el trabajo en cualquier momento: explica por qué hay que reestructurar (con mediciones), cómo debe quedar el proyecto, en qué orden hacerlo, qué archivos se tocan en cada paso y cómo saber que cada paso salió bien. Las cifras marcadas como *estimación* o *propuesta* son juicio de diseño, no mediciones.
 
@@ -9,7 +9,7 @@ Este documento sirve para retomar el trabajo en cualquier momento: explica por q
 - **Problema:** hoy cada pantalla de lista (Materias, Álbum) es una mesa larga que muestra todo a la vez, y todas las texturas se cargan al arrancar. Con 10 veces más contenido, el Álbum tendría 3 680 fichas 3D y el suelo de cubos pasaría de 9 600 a 73 000 instancias. En un móvil modesto eso no corre.
 - **Solución en una frase:** *toda lista tiene un tamaño acotado* (navegación Categoría → Materia → Tema, y el Álbum con la misma jerarquía) y *solo se carga lo que se va a usar* (catálogo liviano + texturas bajo demanda).
 - **Riesgo aparte, y grande:** el **tamaño de la app**. Con el formato de textura actual cada pareja pesa unos 0,35 MB; 200 temas serían unos 680 MB, muy por encima del límite de 200 MB del módulo base de Google Play. Hay que resolverlo antes de llegar a unos 50 temas (ver sección 6).
-- **Orden recomendado:** F0 sonda (hecha) → F7a test de contenido (hecha) → F1 catálogo y carga perezosa (hecha) → F2 registro de estaciones (hecha) → F3 navegación por niveles → F4 Álbum jerárquico → F5 recorridos y "Continuar" → F6 tamaño y distribución → F7b herramientas de contenido. F8 (suelo que sigue a la cámara) solo si hace falta.
+- **Orden recomendado:** F0 sonda (hecha) → F7a test de contenido (hecha) → F1 catálogo y carga perezosa (hecha) → F2 registro de estaciones (hecha) → F3 navegación por niveles (hecha) → F4 Álbum jerárquico → F5 recorridos y "Continuar" → F6 tamaño y distribución → F7b herramientas de contenido. F8 (suelo que sigue a la cámara) solo si hace falta.
 - **No se rompe nada guardado:** los ids de paquete y de pareja y el formato de `progress.json` se conservan (solo se agregan claves).
 
 | Fase | Qué | Tamaño | Visible para el jugador |
@@ -190,6 +190,7 @@ Packs.release(pairs: Array) -> void    # suelta las referencias (el motor libera
 ```
 
 - Cada lista nueva queda a 6 unidades de la anterior (como ya están materias → temas → modo).
+- Hasta F4 el álbum sigue a la izquierda del menú (-47) y la ayuda en -57; cuando el álbum pase a la posición "hoja", la ayuda sube a -47.
 - La estación "hoja" (-9) es la que sigue a un tema: **Modo** si se viene a jugar, **Álbum de un paquete** si se viene al Álbum (ver 4.4).
 - El álbum deja de ser una estación propia a la izquierda del menú; la ayuda se corre a -47.
 - `FloorCubes.X_MIN` (-60) sigue cubriendo todo; revisarlo en el test al mover estaciones.
@@ -286,19 +287,21 @@ Objetivo: que agregar o quitar una estación sea una línea, no doce.
 - Criterio cumplido: las 11 pruebas pasan sin tocar sus expectativas; el estado numérico (pose, paneo, zoom, `z_far` y cubos del suelo) y las capturas de las 11 vistas (menú, materias arriba y abajo, temas, modo, partida, victoria, álbum arriba y abajo, ayuda, menú de nuevo) son idénticos antes y después, salvo las dos zonas animadas por el reloj (logo del menú y fichas de ejemplo de la ayuda), que ya difieren entre dos corridas del mismo código.
 - Resultado: `board.gd` pierde unas 80 líneas netas; la última estación (`help`) ahora también participa del relé de `sfx` (no emite nada, sin efecto visible).
 
-### F3. Navegación Categoría → Materia → Tema
+### F3. Navegación Categoría → Materia → Tema (hecha)
 
-El cambio más visible y el más grande. Se hace con rama propia y capturas.
+El cambio más visible y el más grande. Se probó con capturas de cada nivel (576×1280) y con la batería completa.
 
-- `scripts/catalog.gd` (nuevo): árbol y estadísticas (4.3).
-- `scripts/board.gd`: nueva estación de lista `cats` en -27; menú a -37 y ayuda a -47; la estación "hoja" en -9; `forget_view` y `_view_mem` por nodo.
-- `scripts/main.gd`: sustituir `_top_cards()` y `_group_open` por `_level_cards(node)` y la pila del navegador; `_on_subject()` entiende `cat:<id>`, `grp:<id>` y paquetes; `_on_back()`; `_go_subjects()` según el nodo actual; `ui.set_subjects_back()` con el texto del nivel.
-- `scripts/cards.gd`: tarjeta de categoría (reutiliza `Cards.subject` con `sub`, `sub2` y `frac`).
-- `scripts/floor_cubes.gd`/`board.gd`: revisar `X_MIN`/`X_MAX` y `_fit_floor_depth` con la estación nueva.
-- Pruebas: `test_flow`, `test_groups` y `test_review` actualizados; **`tests/test_nav.gd` nuevo**: recorre menú → Materias → Exploradores → Matemáticas → Aritmética → modo y vuelve con Atrás hasta el menú comprobando estación, texto del botón y posición de cada lista; con un catálogo sintético de 200 temas comprueba el tope de losetas y el presupuesto del suelo en **todas** las estaciones.
-- Criterio: ninguna lista supera 15 losetas con el catálogo sintético; el suelo ≤ 7 500; todos los vuelos tienen suelo en las cuatro esquinas.
-- Riesgos: es un cambio de hábitos para el jugador (un toque más para llegar a una materia) → "Continuar" (F5) lo compensa; el vuelo largo menú → categorías debe verse natural (revisar con capturas y en el móvil).
-- Rollback: mantener `main._top_cards()` viejo detrás de una constante hasta validar en el móvil.
+- `scripts/catalog.gd` (nuevo, `class_name Catalog`): solo funciones sobre el catálogo y los grupos: `category()`, `entries()` (las materias y paquetes sueltos de una categoría), `group_packs()`, `packs_of()` y `stats()` (parejas, dominadas, por repasar y niveles de varios paquetes). Los topes de lista siguen en `Packs.MAX_LIST` y `Packs.MAX_THEMES` (de F7a).
+- `scripts/board.gd`: estación nueva `cats` (`cat_station`, otra instancia de `StationSubjects`) en x = -27, con una línea de `_add_station()`; `build_cats()`. La estación `subjects` pasa a ser el nivel 1 y `themes` el 2. Menú, álbum y ayuda se corren 6 a la izquierda (-37, -47 y -57; la ayuda volverá a -47 cuando F4 saque el álbum de su posición). `_view_mem` ya era por estación, así que cada lista recuerda su desplazamiento sin cambios.
+- `scripts/floor_cubes.gd`: `X_MIN` pasa de -60 a -66 para que la vista de la ayuda siga sobre el suelo (unos 350 cubos más).
+- `scripts/main.gd`: `_group_open` y `_top_cards()` se sustituyen por `_nav` (el camino: `[]`, `["cat:<id>"]` o `["cat:<id>", "grp:<id>"]`) y por `_level0_cards()`, `_category_cards()` y `_group_cards()`. `_go_subjects()` muestra el nivel actual y pone el texto del botón de volver ("Menú", "Categorías" o "Materias"); `_open_category()`, `_open_group()` (completa el camino con su categoría) y `_close_level()`; `_valid_nav()` corta una rama que ya no existe. `_on_subject()` entiende `cat:<id>`, `grp:<id>` y paquetes, y tras importar un paquete se abre la lista donde quedó.
+- Las tarjetas de categoría reutilizan `Cards.subject` (icono, nombre, "N materias", "Dominadas X de Y" y la barra de niveles): no hizo falta tocar `cards.gd`.
+- `scripts/dev_taller.gd`: el taller también abre la estación de categorías.
+- Pruebas: `test_groups`, `test_flow` y `test_review` actualizados a los tres niveles; `test_catalog` corregido para contar **materias** por categoría (antes contaba paquetes, y con 200 temas habría fallado sin motivo); **`tests/test_nav.gd` nuevo** (camino completo de ida y vuelta, caminos inválidos y un catálogo sintético de 219 temas).
+- Criterio cumplido: con 219 temas la lista más larga tiene 13 losetas (tope 15) y la de temas 7 (tope 12); se llega a los 219 temas navegando el árbol; el suelo se queda en 5 913 cubos y en su profundidad mínima con las listas más largas armadas (hoy, con el Álbum actual, son 9 589); en los extremos de las tres listas la vista cae sobre el suelo.
+- Decisión del autor: las tres categorías son **losetas grandes** en el nivel 0 (no cabeceras con materias debajo).
+- Pendiente de este paso: probarlo en el móvil (sobre todo el vuelo largo menú → categorías) y decidir si "Para todos" y "Más" se quedan en el nivel 0; "Continuar" llega en F5.
+- Riesgo que se mantiene: es un toque más para llegar a una materia. No se dejó un interruptor para volver a la lista vieja: si en el móvil no convence, la marcha atrás es revertir el parche.
 
 ### F4. Álbum jerárquico
 

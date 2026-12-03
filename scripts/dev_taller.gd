@@ -52,7 +52,7 @@ func _start_station() -> String:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--station="):
 			want = arg.substr(10)
-	if want in ["menu", "subjects", "themes", "mode", "game", "album", "help", "win"]:
+	if want in ["menu", "cats", "subjects", "themes", "mode", "game", "album", "help", "win"]:
 		return want
 	return "menu"
 
@@ -125,6 +125,8 @@ func _go(name: String) -> void:
 	match name:
 		"menu":
 			board.build_menu(3)
+		"cats":
+			board.build_cats(_subject_cards())
 		"subjects":
 			board.build_subjects(_subject_cards())
 		"themes":
@@ -346,7 +348,7 @@ func _build_panel() -> void:
 	stations.add_theme_constant_override("h_separation", 6)
 	stations.add_theme_constant_override("v_separation", 4)
 	col.add_child(stations)
-	for e in [["menu", "Menú"], ["subjects", "Materias"], ["themes", "Temas"],
+	for e in [["menu", "Menú"], ["cats", "Categorías"], ["subjects", "Materias"], ["themes", "Temas"],
 			["mode", "Modo"], ["game", "Tablero"], ["album", "Álbum"],
 			["help", "Ayuda"], ["win", "Victoria"]]:
 		var b := Button.new()

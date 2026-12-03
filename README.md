@@ -39,7 +39,7 @@ No hay pantallas 2D que se cambian. Todo ocurre sobre el mismo suelo de cubos de
 | Estación | Qué es |
 |---|---|
 | **Menú** | Vista lejana, con el logo, el lema y una mesa "Menú principal" con las opciones: materias, recorrido general, cómo jugar y álbum. |
-| **Materias** | Una mesa por grupo (Para todos, Peques, Exploradores, Nerds y Más), cada una con su color. Se hace zoom y se recorre a mano, igual que en el tablero; la vista recuerda dónde quedaste. |
+| **Materias** | Se navega por niveles, y cada nivel es una mesa a la derecha de la anterior: **categorías** (Peques, Exploradores y Nerds como losetas grandes, además de los recorridos y "Más"), **materias** de la categoría y **temas** de la materia. Se hace zoom y se recorre a mano, igual que en el tablero; cada lista recuerda dónde quedaste. |
 | **Modo** | Paso "¿Cómo quieres jugar?": dos losetas grandes, Memoria y Asociación. La partida empieza al tocar una. |
 | **Tablero** | La partida, con su título (materia, nivel y modo) y el avance ("1 de 3") sobre la mesa. La cámara baja hasta la posición de juego. |
 | **Nivel completado** | Mesa a la derecha del tablero, estilo álbum: cabecera, "Dominadas X de Y", todas las parejas del nivel y el botón de seguir; se recorre en vertical. |
@@ -90,6 +90,7 @@ godot --headless --path . --script res://tests/run_tests.gd
 godot --headless --path . --script res://tests/test_game.gd
 godot --headless --path . --script res://tests/test_rounds.gd
 godot --headless --path . --script res://tests/test_groups.gd
+godot --headless --path . --script res://tests/test_nav.gd
 godot --headless --path . --script res://tests/test_flow.gd
 godot --headless --path . --script res://tests/test_review.gd
 godot --headless --path . --script res://tests/test_packs.gd

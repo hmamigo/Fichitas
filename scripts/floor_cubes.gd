@@ -25,12 +25,12 @@ static var DEPTH_POW := 1.6
 static var RISE_START := 1.2   # distancia a la mesa desde la que empieza a crecer FAR_RISE
 static var RISE_END := 7.0     # a partir de esta distancia ya no cambia ni la altura ni el color
 static var CLEAR_MARGIN := 0.4 # margen de las mesas (el hueco real de cada una más este margen)
-# Cobertura en UNIDADES DEL MUNDO. Debe cubrir lo que ve la cámara en las siete estaciones
-# (Board: ayuda en -45, álbum en -35, menú en -25, materias en -15, modo en -9, tablero en 0,
-# victoria en +10) también
+# Cobertura en UNIDADES DEL MUNDO. Debe cubrir lo que ve la cámara en todas las estaciones
+# (Board: ayuda en -57, álbum en -47, menú en -37, categorías en -27, materias en -21, temas en -15,
+# modo en -9, tablero en 0, victoria en +10) también
 # en sus extremos de paneo: la mesa de materias mide ~±20 en Z y la del álbum ~±26, y la vista
 # llega unos 6 más allá; en pantalla apaisada o ultra ancha asoma más a los lados. Hay margen de sobra.
-const X_MIN := -60        # borde izquierdo (más allá de la ayuda, la estación más a la izquierda)
+const X_MIN := -66        # borde izquierdo (más allá de la ayuda, la estación más a la izquierda)
 const X_MAX := 30         # borde derecho (más allá de la estación de victoria)
 # Profundidad MÍNIMA hacia el fondo (−Z) y hacia la cámara (+Z). Las listas largas (materias y álbum)
 # crecen con cada paquete nuevo, así que `Board` mide hasta dónde ve la cámara en sus extremos y

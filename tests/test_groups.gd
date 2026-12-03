@@ -11,9 +11,9 @@ func check(ok: bool, msg: String) -> void:
 func _init() -> void:
 	_run()
 
-func _keys(main: Node) -> Array:
+func _keys(station: StationSubjects) -> Array:
 	var out: Array = []
-	for t in main.board.subject_station.tiles:
+	for t in station.tiles:
 		out.append((t as Plaque).key)
 	return out
 
@@ -52,11 +52,19 @@ func _run() -> void:
 	root.add_child(main)
 	for i in 6:
 		await process_frame
+	var b: Board = main.board
 	main._go_subjects()
 	await create_timer(1.1).timeout
-	var n0: int = main.board.subject_station.tiles.size()
-	var keys0: Array = _keys(main)
-	check(keys0.has("ing") and keys0.has("geo"), "sin materias, 'ing' y 'geo' son tarjetas sueltas")
+	var keys_cat: Array = _keys(b.cat_station)
+	check(b.station == "cats" and keys_cat.has("cat:peques") and keys_cat.has("cat:exploradores") and keys_cat.has("cat:nerds"), "el nivel 0 muestra las tres categorías como losetas %s" % str(keys_cat))
+	check(main.ui.subjects_back_label.text == "Menú", "en el nivel 0 el botón dice Menú")
+	main._open_category("exploradores")
+	await create_timer(1.1).timeout
+	var n0: int = b.subject_station.tiles.size()
+	var keys0: Array = _keys(b.subject_station)
+	check(b.station == "subjects" and keys0.has("ing") and keys0.has("geo"), "sin materias, 'ing' y 'geo' son tarjetas sueltas de su categoría")
+	check(not keys0.has("qui") and not keys0.has("ani"), "la lista de Exploradores no trae paquetes de otras categorías")
+	check(main.ui.subjects_back_label.text == "Categorías", "en las materias de una categoría el botón dice Categorías")
 	# Se agrupan dos materias oficiales de Exploradores en una materia de prueba
 	main.groups.append({"id": "gt", "name": "Prueba", "icon": "paquete", "category": "exploradores", "color": ""})   # además de las oficiales
 	for p in main.packs:
@@ -65,9 +73,8 @@ func _run() -> void:
 	Packs.apply_groups(main.packs, main.groups)
 	main._go_subjects()
 	await create_timer(0.3).timeout
-	var keys1: Array = _keys(main)
+	var keys1: Array = _keys(b.subject_station)
 	check(keys1.size() == n0 - 1 and keys1.has("grp:gt") and not keys1.has("ing") and not keys1.has("geo"), "la lista muestra la materia en vez de sus temas (%d -> %d tarjetas)" % [n0, keys1.size()])
-	check(main.ui.subjects_back_label.text == "Menú", "en la lista general el botón dice Menú")
 	var kids: Array = []
 	for p in main.packs:
 		if p["group"] == "gt":
@@ -75,35 +82,36 @@ func _run() -> void:
 	var card: Dictionary = main._group_card(Packs.group_by_id(main.groups, "gt"), kids)
 	check(card["id"] == "grp:gt" and card["sub"] == "2 temas" and not bool(card["locked"]) and str(card["sub2"]).begins_with("Dominadas 0 de"), "la tarjeta de la materia suma sus temas: %s · %s" % [card["sub"], card["sub2"]])
 
-	main.board.cam_z = 1.5
+	b.cam_z = 1.5
 	await process_frame
 	main._open_group("gt")
 	await create_timer(1.2).timeout   # el vuelo a la derecha dura 0,9 s
-	check(main.board.station == "themes" and main.board.theme_station.visible and not main.board.subject_station.visible, "la cámara pasa a la mesa de los temas y la de materias se oculta al llegar")
-	check(main.board.theme_station.position.x > main.board.subject_station.position.x and main.board.theme_station.position.x < main.board.mode_station.position.x, "los temas quedan a la derecha de las materias y a la izquierda del modo")
-	check(main.board.cam.global_position.x > main.board.subject_station.position.x + 3.0, "la cámara se movió hacia la derecha")
-	var tiles_in: Array = []
-	for tl in main.board.theme_station.tiles:
-		tiles_in.append((tl as Plaque).key)
+	check(b.station == "themes" and b.theme_station.visible and not b.subject_station.visible, "la cámara pasa a la mesa de los temas y la de materias se oculta al llegar")
+	check(b.theme_station.position.x > b.subject_station.position.x and b.theme_station.position.x < b.mode_station.position.x, "los temas quedan a la derecha de las materias y a la izquierda del modo")
+	check(b.cam.global_position.x > b.subject_station.position.x + 3.0, "la cámara se movió hacia la derecha")
+	var tiles_in: Array = _keys(b.theme_station)
 	check(tiles_in.size() == 2 and tiles_in.has("ing") and tiles_in.has("geo"), "la mesa de temas muestra solo sus temas %s" % str(tiles_in))
 	check(main.state == main.S.SUBJECTS and main.ui.subjects_back_label.text == "Materias", "el botón de volver dice Materias")
-	check(main.board.cam_z < 1.5, "la lista de temas empieza por arriba")
-	main.board.cam_z = 0.9   # se desplaza un poco la lista de temas...
+	check(b.cam_z < 1.5, "la lista de temas empieza por arriba")
+	b.cam_z = 0.9   # se desplaza un poco la lista de temas...
 
 	main._play("ing")
 	await create_timer(1.3).timeout
 	check(main.state == main.S.MODE, "un tema se juega como cualquier materia (paso de modo)")
 	main._on_back()
 	await create_timer(0.8).timeout
-	check(main.state == main.S.SUBJECTS and main._group_open == "gt" and main.board.station == "themes" and main.board.theme_station.tiles.size() == 2, "volver del modo deja la mesa de temas")
+	check(main.state == main.S.SUBJECTS and main._nav == ["cat:exploradores", "grp:gt"] and b.station == "themes" and b.theme_station.tiles.size() == 2, "volver del modo deja la mesa de temas")
 
 	main._on_back()
 	await create_timer(1.1).timeout   # el vuelo de regreso a la izquierda
-	check(main._group_open == "" and main.board.station == "subjects" and _keys(main).size() == keys1.size(), "Atrás en los temas vuelve a la lista general, a la izquierda")
-	check(is_equal_approx(main.board.cam_z, 1.5) and main.ui.subjects_back_label.text == "Menú", "y la lista general queda donde estaba (z=%.2f)" % main.board.cam_z)
+	check(main._nav == ["cat:exploradores"] and b.station == "subjects" and _keys(b.subject_station).size() == keys1.size(), "Atrás en los temas vuelve a las materias de la categoría, a la izquierda")
+	check(is_equal_approx(b.cam_z, 1.5) and main.ui.subjects_back_label.text == "Categorías", "y esa lista queda donde estaba (z=%.2f)" % b.cam_z)
+	main._on_back()
+	await create_timer(1.1).timeout
+	check(main._nav.is_empty() and b.station == "cats" and main.ui.subjects_back_label.text == "Menú", "Atrás en las materias vuelve a las categorías")
 	main._on_back()
 	await create_timer(1.0).timeout
-	check(main.state == main.S.MENU, "Atrás en la lista general vuelve al menú")
+	check(main.state == main.S.MENU, "Atrás en las categorías vuelve al menú")
 
 	main._go_subjects()
 	await create_timer(0.8).timeout
@@ -111,10 +119,10 @@ func _run() -> void:
 	await create_timer(0.3).timeout
 	main._go_menu()
 	await create_timer(0.8).timeout
-	check(main._group_open == "", "salir al menú cierra la materia")
+	check(main._nav.is_empty(), "salir al menú vuelve la navegación al nivel 0")
 	main._go_subjects()
 	await create_timer(0.8).timeout
-	check(_keys(main).size() == keys1.size(), "al volver a Materias se ve la lista general")
+	check(b.station == "cats" and _keys(b.cat_station) == keys_cat, "al volver a Materias se ve el nivel 0")
 
 	print("Resultado: " + ("TODO OK" if fails == 0 else "%d FALLAS" % fails))
 	quit(1 if fails > 0 else 0)

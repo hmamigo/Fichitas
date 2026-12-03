@@ -85,6 +85,9 @@ func _run() -> void:
 	var ax: float = main.board.album_station.position.x
 	var hx: float = main.board.help_station.position.x
 	check(hx < ax and ax < mx and mx < sx and sx < dx and dx < 0.0 and same_z and is_zero_approx(main.board.album_station.position.z) and is_zero_approx(main.board.help_station.position.z), "las estaciones están en fila en X: ayuda, álbum, menú, materias, modo y tablero")
+	var cx: float = main.board.cat_station.position.x
+	var tx: float = main.board.theme_station.position.x
+	check(mx < cx and cx < sx and sx < tx and tx < dx and is_equal_approx(sx - cx, 6.0) and is_equal_approx(tx - sx, 6.0) and is_equal_approx(dx - tx, 6.0) and is_zero_approx(main.board.cat_station.position.z), "categorías, materias, temas y modo avanzan hacia la derecha, de 6 en 6")
 	var vps: Vector2 = main.get_viewport().get_visible_rect().size
 	var floor_ok: bool = true
 	for corner in [Vector2.ZERO, Vector2(vps.x, 0.0), Vector2(0.0, vps.y), vps]:
@@ -155,13 +158,13 @@ func _run() -> void:
 		var wg: Vector3 = main.board._ground_point(wcorner)
 		wfloor_ok = wfloor_ok and wg.x >= FloorCubes.X_MIN and wg.x <= FloorCubes.X_MAX and wg.z >= -main.board.floor_cubes.z_far and wg.z <= main.board.floor_cubes.z_near
 	check(wfloor_ok, "las cuatro esquinas de la vista de la victoria caen sobre el suelo de cubos")
-	# Las listas largas (materias y álbum) también deben tener suelo en sus dos extremos de paneo
+	# Las listas largas (categorías y álbum) también deben tener suelo en sus dos extremos de paneo
 	main._go_subjects()
 	await create_timer(1.3).timeout
 	for zsign in [-1.0, 1.0]:
-		main.board.cam_z = zsign * main.board.subject_station.pan_bounds(main.board.subject_station.fit_distance()).y
+		main.board.cam_z = zsign * main.board.cat_station.pan_bounds(main.board.cat_station.fit_distance()).y
 		await create_timer(0.5).timeout
-		check(_view_on_floor(main), "materias: la vista cae sobre el suelo en el extremo %s" % ("superior" if zsign < 0.0 else "inferior"))
+		check(_view_on_floor(main), "categorías: la vista cae sobre el suelo en el extremo %s" % ("superior" if zsign < 0.0 else "inferior"))
 	main._go_album()
 	await create_timer(1.5).timeout
 	for zsign2 in [-1.0, 1.0]:
@@ -183,18 +186,19 @@ func _run() -> void:
 	check(int(saved["level"]) == 2 and (saved["mp"] as Dictionary).size() >= 3 and (saved["sr"] as Dictionary).size() >= 3, "progreso, dominio y repaso guardados en JSON")
 	print("Materias (asociación)")
 	main._go_subjects()
-	check(main.state == main.S.SUBJECTS and main.ui.subjects.visible and main.board.subject_station.tiles.size() == 18, "pantalla de materias con 18 losetas (los rótulos de grupo son planos y no cuentan)")
-	check(main.board.menu_station.visible and main.board.subject_station.visible, "las mesas de origen y destino se ven durante el vuelo")
+	var keys_cat: Array = main.board.cat_station.tiles.map(func(t: Plaque) -> String: return t.key)
+	check(main.state == main.S.SUBJECTS and main.ui.subjects.visible and keys_cat == ["", "cat:peques", "cat:exploradores", "cat:nerds", ":import", "coming:Historia", "coming:Más materias"], "el nivel 0 de materias: recorrido general, las tres categorías, cargar paquete y próximamente (los rótulos de grupo son planos y no cuentan) %s" % str(keys_cat))
+	check(main.board.menu_station.visible and main.board.cat_station.visible, "las mesas de origen y destino se ven durante el vuelo")
 	await create_timer(1.1).timeout
-	check(not main.board.menu_station.visible and main.board.subject_station.visible, "al llegar solo queda visible la mesa activa")
-	var stiles: Array = main.board.subject_station.tiles
+	check(not main.board.menu_station.visible and main.board.cat_station.visible and not main.board.subject_station.visible, "al llegar solo queda visible la mesa activa")
+	var stiles: Array = main.board.cat_station.tiles
 	var subject_stack_ok: bool = true
 	for i in stiles.size():
 		var tile: Plaque = stiles[i]
 		subject_stack_ok = subject_stack_ok and tile.size.x > tile.size.y and is_zero_approx(tile.position.x)
 		if i > 0:
 			subject_stack_ok = subject_stack_ok and tile.position.z > (stiles[i - 1] as Plaque).position.z
-	check(subject_stack_ok, "recorrido, repaso y materias son rectangulares y forman una sola columna")
+	check(subject_stack_ok, "recorrido y categorías son rectangulares y forman una sola columna")
 	main._open_group("matematicas")   # Aritmética (mat) es un tema de la materia Matemáticas
 	await create_timer(1.3).timeout   # vuelo a la mesa de temas (0,9 s)
 	var mat_tile: Plaque = null
@@ -212,7 +216,10 @@ func _run() -> void:
 	check(main.state == main.S.SUBJECTS and main.board.station == "themes", "Atrás desde el modo vuelve a la mesa de temas de la materia")
 	main._on_back()   # cierra la materia Matemáticas y deja la lista general
 	await create_timer(1.3).timeout
-	check(main.board.station == "subjects", "Atrás en los temas vuelve a la mesa de materias")
+	check(main.board.station == "subjects" and main._nav == ["cat:exploradores"], "Atrás en los temas vuelve a las materias de su categoría")
+	main._on_back()
+	await create_timer(1.3).timeout
+	check(main.board.station == "cats" and main._nav.is_empty(), "Atrás en las materias vuelve al nivel 0")
 	# Regresión: el recorrido general entrado desde materias tiene `cur_sid == ""`,
 	# pero debe volver a materias, no al menú principal.
 	main._on_subject("")
@@ -221,7 +228,7 @@ func _run() -> void:
 		"el recorrido general desde materias recuerda su origen")
 	main._on_back()
 	await process_frame
-	check(main.state == main.S.SUBJECTS and main.board.station == "subjects",
+	check(main.state == main.S.SUBJECTS and main.board.station == "cats",
 		"Atrás desde el modo vuelve a materias en el recorrido general")
 	main.board.cam_z = 0.0
 	await process_frame
@@ -237,9 +244,9 @@ func _run() -> void:
 	main._go_subjects()
 	await create_timer(1.1).timeout
 	check(is_zero_approx(main.board.cam_z), "al volver de la partida las materias quedan donde estaban")
-	stiles = main.board.subject_station.tiles
+	stiles = main.board.cat_station.tiles
 	# El desplazamiento recordado puede dejar la primera loseta fuera de vista: volver arriba
-	main.board.cam_z = main.board.subject_station.initial_z(main.board.subject_station.fit_distance())
+	main.board.cam_z = main.board.cat_station.initial_z(main.board.cat_station.fit_distance())
 	await process_frame
 	var spot: Vector2 = main.board.cam.unproject_position((stiles[0] as Plaque).global_position)
 	check(Pick3D.plaque(stiles, main.board.cam, spot) == stiles[0], "toque proyectado sobre una loseta de materia")
@@ -276,7 +283,7 @@ func _run() -> void:
 	main._on_next()
 	check(main.state == main.S.SUBJECTS and Progress.subj_level("qui") == steps.size() + 1, "materia completada vuelve a materias")
 	main._go_subjects()
-	check(main.board.subject_station.tiles.size() == 18, "materias se redibuja")
+	check(main.board.cat_station.tiles.size() == 7, "materias se redibuja")
 	main._on_back()
 	check(main.state == main.S.MENU, "Atrás vuelve al menú")
 	var p0: Dictionary = main.packs[0]

@@ -22,7 +22,7 @@ var ui: GameUI
 var audio: GameAudio
 var packs: Array = []
 var groups: Array = []              # materias que agrupan temas (Packs.load_groups)
-var _group_open: String = ""        # materia abierta en la lista ("" = la lista general)
+var _nav: Array = []                # camino por la navegación de materias: [] = nivel 0, ["cat:<id>"] = materias de una categoría, ["cat:<id>", "grp:<id>"] = temas de una materia
 var state: int = S.MENU
 var cur_sid: String = ""
 var cur_level: int = 1
@@ -57,6 +57,8 @@ func _ready() -> void:
 	board.menu_station.open_subjects.connect(_go_subjects)
 	board.menu_station.open_help.connect(_go_help)
 	board.menu_station.open_album.connect(_go_album)
+	board.cat_station.chosen.connect(_on_subject)
+	board.cat_station.info.connect(ui.toast)
 	board.subject_station.chosen.connect(_on_subject)
 	board.subject_station.info.connect(ui.toast)
 	board.theme_station.chosen.connect(_on_subject)
@@ -85,6 +87,8 @@ func _on_subject(id: String) -> void:
 		_pick_pack()
 	elif id == "":
 		_play("")
+	elif id.begins_with("cat:"):
+		_open_category(id.substr(4))
 	elif id.begins_with("grp:"):
 		_open_group(id.substr(4))
 	else:
@@ -113,7 +117,7 @@ func _go_menu() -> void:
 	})
 	_center_menu()
 	board.fly_to_station("menu", 0.9 if board.station != "menu" else 0.0)
-	_group_open = ""   # salir al menú cierra la materia abierta
+	_nav.clear()   # salir al menú vuelve la navegación de materias al nivel 0
 	_center_menu_later()  # el primer layout del arranque puede llegar un frame tarde
 
 ## La mesa 3D del menú se encuadra en el hueco que dejan la cabecera y los ajustes 2D.
@@ -154,37 +158,76 @@ func _on_vib(on: bool) -> void:
 	if on and OS.has_feature("mobile"):
 		_vibrate(VIBE_TEST)
 
+## Muestra el nivel actual de la navegación de materias (`_nav`). Cada nivel es una estación
+## propia a la derecha del anterior: la cámara avanza al entrar y retrocede con Atrás.
+##   nivel 0  `cats`      recorridos, las tres categorías y "Más"        (botón "Menú")
+##   nivel 1  `subjects`  las materias de una categoría                   (botón "Categorías")
+##   nivel 2  `themes`    los temas de una materia                        (botón "Materias")
 func _go_subjects() -> void:
 	state = S.SUBJECTS
-	var g: Dictionary = Packs.group_by_id(groups, _group_open)
-	if g.is_empty():
-		_group_open = ""   # esa materia ya no existe (p. ej. tras recargar los paquetes)
-	if g.is_empty():
-		board.build_subjects(_top_cards())
-		board.fly_to_station("subjects", 0.9 if board.station != "subjects" else 0.0)
+	_nav = _valid_nav(_nav)   # una rama que ya no existe (p. ej. tras recargar los paquetes) se corta
+	var level: int = _nav.size()
+	var name: String = "cats"
+	if level == 1:
+		name = "subjects"
+		board.build_subjects(_category_cards(_nav_id(0)))
+	elif level >= 2:
+		name = "themes"
+		board.build_themes(_group_cards(Packs.group_by_id(groups, _nav_id(1))))
 	else:
-		# Los temas son su propia mesa, a la derecha de las materias: la cámara avanza hacia allí
-		board.build_themes(_group_cards(g))
-		board.fly_to_station("themes", 0.9 if board.station != "themes" else 0.0)
+		board.build_cats(_level0_cards())
+	board.fly_to_station(name, 0.9 if board.station != name else 0.0)
 	ui.show_subjects()
-	ui.set_subjects_back("Materias" if not g.is_empty() else "Menú")
+	ui.set_subjects_back(["Menú", "Categorías", "Materias"][mini(level, 2)])
 	_show_pan_hint()
 
-## Abre una materia con temas: la cámara se desliza a la derecha, a la mesa de sus temas.
-func _open_group(gid: String) -> void:
-	if Packs.group_by_id(groups, gid).is_empty():
+## Id (sin el prefijo `cat:`/`grp:`) del nodo de `_nav` en ese nivel.
+func _nav_id(level: int) -> String:
+	return str(_nav[level]).substr(4)
+
+## Recorta el camino hasta donde todavía hay datos: una categoría conocida y, dentro de ella,
+## una materia que exista y sea de esa categoría.
+func _valid_nav(path: Array) -> Array:
+	var out: Array = []
+	if path.size() >= 1:
+		var cat: String = str(path[0]).substr(4)
+		if str(path[0]).begins_with("cat:") and not Catalog.category(cat).is_empty():
+			out.append(path[0])
+			if path.size() >= 2 and str(path[1]).begins_with("grp:"):
+				var g: Dictionary = Packs.group_by_id(groups, str(path[1]).substr(4))
+				if not g.is_empty() and str(g["category"]) == cat:
+					out.append(path[1])
+	return out
+
+## Abre una categoría: la cámara se desliza a la derecha, a la mesa de sus materias.
+func _open_category(cat: String) -> void:
+	if Catalog.category(cat).is_empty():
 		return
-	_group_open = gid
+	_nav = ["cat:" + cat]
+	board.forget_view("subjects")   # la lista de materias empieza por arriba, no donde se dejó otra categoría
+	_go_subjects()
+
+## Abre una materia con temas: la cámara se desliza a la derecha, a la mesa de sus temas.
+## Si no se venía de su categoría, el camino se completa para que Atrás pase por ella.
+func _open_group(gid: String) -> void:
+	var g: Dictionary = Packs.group_by_id(groups, gid)
+	if g.is_empty():
+		return
+	var cat: String = str(g["category"])
+	if _nav.is_empty() or _nav[0] != "cat:" + cat:
+		board.forget_view("subjects")
+	_nav = ["cat:" + cat, "grp:" + gid]
 	board.forget_view("themes")   # la lista de temas empieza por arriba, no donde se dejó otra materia
 	_go_subjects()
 
-## Vuelve de los temas a las materias: la cámara regresa a la izquierda y la lista general
-## está donde se había dejado.
-func _close_group() -> void:
-	_group_open = ""
+## Atrás dentro de las materias: sube un nivel. La cámara regresa a la izquierda y la lista de
+## ese nivel está donde se había dejado.
+func _close_level() -> void:
+	_nav.pop_back()
 	_go_subjects()
 
-func _top_cards() -> Array:
+## Nivel 0: los recorridos ("Para todos"), las categorías como losetas grandes y "Más".
+func _level0_cards() -> Array:
 	var cards: Array = []
 	var due: Array = Levels.due_pairs(packs)
 	var due_txt: String = ("%d por repasar" % due.size()) if not due.is_empty() else ""
@@ -195,13 +238,12 @@ func _top_cards() -> Array:
 	if due.size() >= 3:  # el repaso necesita al menos tres parejas
 		cards.append({"id": ":review", "name": "Repaso", "icon": "cerebro", "sub": "%d parejas esperando" % due.size(),
 			"sub2": "De todas las materias", "color": Color("ffce6b")})
-	var last_cat: String = ""
-	for e in Packs.top_level(packs, groups):   # `packs` viene agrupado por categoría: una cabecera por grupo
-		var cat: String = str(((e["group"] if e.has("group") else e["pack"]) as Dictionary).get("category", Packs.DEFAULT_CATEGORY))
-		if cat != last_cat:
-			last_cat = cat
-			cards.append(_category_header(cat))
-		cards.append(_group_card(e["group"], e["packs"]) if e.has("group") else _pack_card(e["pack"]))
+	cards.append({"id": "hdr:cats", "header": true, "name": "Categorías", "sub": "Elige qué quieres explorar",
+		"icon": "book", "color": "ffd27a", "ink": "6b4300", "frame": "e9b949"})
+	for c in Packs.CATEGORIES:
+		var ents: Array = Catalog.entries(packs, groups, str(c["id"]))
+		if not ents.is_empty():   # una categoría sin paquetes no se muestra
+			cards.append(_category_card(c, ents))
 	cards.append({"id": "hdr:mas", "header": true, "name": "Más", "sub": "Tus paquetes y lo que viene",
 		"icon": "magia", "color": "b9c6d9", "ink": "3f526e", "frame": "6b82a3"})
 	cards.append({"id": ":import", "name": "Cargar paquete", "icon": "paquete", "sub": "Una materia tuya (.zip)",
@@ -216,12 +258,16 @@ func _top_cards() -> Array:
 				"info": "«%s» llegará pronto." % n})
 	return cards
 
-## La lista de una materia con temas: su cabecera y un paquete por cada tema.
+## Nivel 1: la cabecera de la categoría y una tarjeta por materia (con temas) o paquete suelto.
+func _category_cards(cat: String) -> Array:
+	var cards: Array = [_category_header(cat)]
+	for e in Catalog.entries(packs, groups, cat):
+		cards.append(_group_card(e["group"], e["packs"]) if e.has("group") else _pack_card(e["pack"]))
+	return cards
+
+## Nivel 2: la cabecera de la materia y un paquete por cada tema.
 func _group_cards(g: Dictionary) -> Array:
-	var kids: Array = []
-	for p in packs:
-		if str(p.get("group", "")) == g["id"]:
-			kids.append(p)
+	var kids: Array = Catalog.group_packs(packs, str(g["id"]))
 	var head: Dictionary = _category_header(str(g["category"]))
 	head["id"] = "hdr:grp"
 	head["name"] = g["name"]
@@ -235,37 +281,35 @@ func _group_cards(g: Dictionary) -> Array:
 func _themes_text(n: int) -> String:
 	return "1 tema" if n == 1 else "%d temas" % n
 
+func _subjects_text(n: int) -> String:
+	return "1 materia" if n == 1 else "%d materias" % n
+
 func _category_header(cat: String) -> Dictionary:
-	for c in Packs.CATEGORIES:
-		if c["id"] == cat:
-			return {"id": "hdr:" + cat, "header": true, "name": c["name"], "sub": c["sub"],
-				"icon": c["icon"], "color": c["color"], "ink": c["ink"], "frame": c["frame"]}
-	return {}
+	var c: Dictionary = Catalog.category(cat)
+	if c.is_empty():
+		return {}
+	return {"id": "hdr:" + cat, "header": true, "name": c["name"], "sub": c["sub"],
+		"icon": c["icon"], "color": c["color"], "ink": c["ink"], "frame": c["frame"]}
+
+## Loseta de una categoría: suma lo de todas sus materias y temas.
+func _category_card(c: Dictionary, ents: Array) -> Dictionary:
+	var st: Dictionary = Catalog.stats(Catalog.packs_of(ents))
+	var locked: bool = int(st["open_n"]) == 0
+	return {"id": "cat:" + str(c["id"]), "name": c["name"], "icon": c["icon"], "sub": _subjects_text(ents.size()),
+		"sub2": "" if locked else "Dominadas %d de %d" % [int(st["dom"]), int(st["pairs"])],
+		"sub3": ("%d por repasar" % int(st["due"])) if int(st["due"]) > 0 else "",
+		"frac": float(st["done_lv"]) / float(maxi(int(st["all_lv"]), 1)),
+		"color": Color(str(c["color"])), "locked": locked,
+		"info": "«%s» todavía no está disponible." % c["name"] if locked else ""}
 
 ## Tarjeta de una materia con temas: suma lo de todos sus temas.
 func _group_card(g: Dictionary, kids: Array) -> Dictionary:
-	var dom: int = 0
-	var total: int = 0
-	var due: int = 0
-	var done_lv: int = 0
-	var all_lv: int = 0
-	var open_n: int = 0
-	for p in kids:
-		var steps: int = Levels.steps_for(p).size()
-		done_lv += mini(Progress.subj_level(p["id"]) - 1, steps)
-		all_lv += steps
-		for pr in p["pairs"]:
-			total += 1
-			if Progress.pair_stage(pr["id"]) == 2:
-				dom += 1
-		if Levels.is_open(p):
-			open_n += 1
-			due += Levels.due_count(p)
-	var locked: bool = open_n == 0
+	var st: Dictionary = Catalog.stats(kids)
+	var locked: bool = int(st["open_n"]) == 0
 	return {"id": "grp:" + str(g["id"]), "name": g["name"], "icon": g["icon"], "sub": _themes_text(kids.size()),
-		"sub2": "" if locked else "Dominadas %d de %d" % [dom, total],
-		"sub3": ("%d por repasar" % due) if due > 0 else "",
-		"frac": float(done_lv) / float(maxi(all_lv, 1)),
+		"sub2": "" if locked else "Dominadas %d de %d" % [int(st["dom"]), int(st["pairs"])],
+		"sub3": ("%d por repasar" % int(st["due"])) if int(st["due"]) > 0 else "",
+		"frac": float(st["done_lv"]) / float(maxi(int(st["all_lv"]), 1)),
 		"color": Color(str(g["color"])) if str(g["color"]) != "" else UiTheme.pack_color(str(kids[0]["id"])),
 		"locked": locked, "info": "«%s» todavía no está disponible." % g["name"] if locked else ""}
 
@@ -359,7 +403,15 @@ func _on_pack_file(path: String) -> void:
 		return
 	packs = Packs.load_catalog()
 	groups = Packs.load_groups()
-	_go_subjects()  # redibuja la lista con la materia nueva
+	# Se abre la lista donde quedó la materia nueva para que se vea (por omisión, en Exploradores)
+	var added: Dictionary = _pack(str(res["id"]))
+	if not added.is_empty():
+		_nav = ["cat:" + str(added["category"])]
+		if str(added.get("group", "")) != "":
+			_nav.append("grp:" + str(added["group"]))
+		board.forget_view("subjects")
+		board.forget_view("themes")
+	_go_subjects()
 	ui.toast("«%s» agregada: %d parejas." % [res["name"], res["pairs"]])
 
 ## Prepara la sesión y lleva al paso "¿Cómo quieres jugar?".
@@ -563,8 +615,8 @@ func _on_back() -> void:
 			else:
 				_go_menu()
 		S.SUBJECTS:
-			if _group_open != "":
-				_close_group()
+			if not _nav.is_empty():
+				_close_level()
 			else:
 				_go_menu()
 		S.HELP:

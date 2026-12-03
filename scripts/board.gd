@@ -14,17 +14,19 @@ const TITLE_PPU := 128  # píxeles por unidad del mundo al hornear la franja del
 static var TILT := 0.35     # inclinación de la cámara en radianes (0,3 ≈ 17°), igual en todas las estaciones
 static var FOV := 35.0
 static var MENU_DIST := 20.0   # distancia de la cámara en el menú: las 3 losetas (alto ≈ 4,3) ocupan ~1/3 del alto visible; calibrada a mano
-# Las estaciones van en fila a lo largo de X: ayuda, álbum, menú, materias, temas, modo, tablero
-# (en el origen) y victoria. Materias -> temas -> modo avanzan siempre hacia la derecha.
+# Las estaciones van en fila a lo largo de X: ayuda, álbum, menú, categorías, materias, temas, modo,
+# tablero (en el origen) y victoria. Categorías -> materias -> temas -> modo avanzan siempre hacia
+# la derecha (un nivel de la navegación por cada estación, ver `main._go_subjects`).
 # El tablero apaisado de PC puede medir ~11 de ancho (±5,5): la mesa del modo queda a −9 para no
 # tocarlo durante el vuelo, y de ahí hacia la izquierda las estaciones van de 10 en 10.
 const STATION_GAP := 10.0
 const MODE_X := -0.9 * STATION_GAP    # modo: a la izquierda del tablero
 const THEMES_X := -1.5 * STATION_GAP  # temas de una materia: a la izquierda del modo
-const SUBJ_X := -2.1 * STATION_GAP    # materias: a la izquierda de los temas (mismos 6 que modo y temas)
-const MENU_X := -3.1 * STATION_GAP    # menú: a la izquierda de las materias
-const ALBUM_X := -4.1 * STATION_GAP   # álbum: a la izquierda del menú
-const HELP_X := -5.1 * STATION_GAP    # cómo jugar: a la izquierda del álbum
+const SUBJ_X := -2.1 * STATION_GAP    # materias de una categoría: a la izquierda de los temas (mismos 6 que modo y temas)
+const CATS_X := -2.7 * STATION_GAP    # categorías: a la izquierda de las materias (otros 6)
+const MENU_X := -3.7 * STATION_GAP    # menú: a la izquierda de las categorías
+const ALBUM_X := -4.7 * STATION_GAP   # álbum: a la izquierda del menú
+const HELP_X := -5.7 * STATION_GAP    # cómo jugar: a la izquierda del álbum
 const WIN_X := STATION_GAP            # nivel completado: a la derecha del tablero
 const MENU_LOOK_Y := -0.2             # altura del punto de mira del menú
 const MENU_LOOK_DZ := -0.2            # z de partida; `center_menu` la ajusta al hueco 2D
@@ -73,10 +75,11 @@ class Tile:
 var mode: String = "mem"
 var active: bool = false
 var blockers: Array = []   # controles de interfaz que no deben dejar pasar toques al tablero
-var station: String = "menu"  # "menu", "subjects", "themes", "mode", "album", "help", "game" o "win"
+var station: String = "menu"  # "menu", "cats", "subjects", "themes", "mode", "album", "help", "game" o "win"
 var menu_look_z: float = MENU_LOOK_DZ  # lo ajusta `center_menu` según la franja 2D
 var menu_station: StationMenu
-var subject_station: StationSubjects
+var cat_station: StationSubjects     # nivel 0 de la navegación: recorridos, categorías y "Más"
+var subject_station: StationSubjects  # nivel 1: las materias de una categoría
 var theme_station: StationSubjects   # los temas de una materia con temas: su propia mesa, a la derecha de las materias
 var mode_station: StationMode
 var album_station: StationAlbum
@@ -163,6 +166,7 @@ func _ready() -> void:
 	# Mesas del mundo (vacías hasta que main las vista). Todas pasan por `_add_station`: el orden
 	# de aquí es el del registro y fija el de los huecos del suelo.
 	menu_station = _add_station("menu", StationMenu.new(), MENU_X) as StationMenu
+	cat_station = _add_station("cats", StationSubjects.new(), CATS_X) as StationSubjects
 	subject_station = _add_station("subjects", StationSubjects.new(), SUBJ_X) as StationSubjects
 	theme_station = _add_station("themes", StationSubjects.new(), THEMES_X) as StationSubjects
 	mode_station = _add_station("mode", StationMode.new(), MODE_X) as StationMode
@@ -288,6 +292,12 @@ func build_menu(level: int) -> void:
 	menu_station.build(level)
 	_refresh_floor()
 
+## Nivel 0 de la navegación: los recorridos, las tres categorías y "Más".
+func build_cats(cards: Array) -> void:
+	cat_station.build(cards)
+	_refresh_floor()
+
+## Nivel 1: las materias (y paquetes sueltos) de la categoría abierta.
 func build_subjects(cards: Array) -> void:
 	subject_station.build(cards)
 	_refresh_floor()

@@ -188,14 +188,15 @@ func _run() -> void:
 
 	print("Árbol de listas")
 	Packs.apply_groups(entries, Packs.load_groups())
-	# Nivel 0: Continuar, recorrido general, repaso y "Más", además de las categorías.
-	var level0: int = Packs.CATEGORIES.size() + 4
+	# Nivel 0 (main._level0_cards): Continuar (F5), recorrido general y repaso, las categorías,
+	# "Cargar paquete" y los "Próximamente".
+	var coming: int = ((load("res://scripts/main.gd") as GDScript).get_script_constant_map()["COMING"] as Array).size()
+	var level0: int = 3 + Packs.CATEGORIES.size() + 1 + coming
 	check(level0 <= Packs.MAX_LIST, "nivel 0: %d losetas (máximo %d)" % [level0, Packs.MAX_LIST])
+	var group_list: Array = Packs.load_groups()
 	for c in Packs.CATEGORIES:
-		var n: int = 0
-		for e in entries:
-			if e["category"] == c["id"]:
-				n += 1
+		# Lo que se ve en la lista de una categoría son materias: un grupo cuenta una vez, no una por tema
+		var n: int = Catalog.entries(entries, group_list, str(c["id"])).size()
 		check(n <= Packs.MAX_LIST, "categoría %s: %d materias (máximo %d)" % [c["name"], n, Packs.MAX_LIST])
 	for g in Packs.load_groups():
 		var themes: int = 0
