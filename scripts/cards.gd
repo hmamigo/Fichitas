@@ -14,9 +14,9 @@ static var _th: Theme
 const PX := 128                 # píxeles de la cara por unidad del mundo
 # Ajustables en caliente desde el taller de desarrollo (`scenes/dev_taller.tscn`):
 # son `static var` para que el panel pueda cambiarlas sin recompilar.
-static var TILE_W := 4.0        # ancho de toda loseta
-static var TILE_GAP := 0.2      # separación entre losetas de una misma mesa
-static var ACTION_H := 1.0      # alto de las acciones (menú y paso de modo)
+static var TILE_W := 4.5        # ancho de toda loseta
+static var TILE_GAP := 0.3      # separación entre losetas de una misma mesa
+static var ACTION_H := 1.1      # alto de las acciones (menú y paso de modo)
 static var SUBJECT_H := 1.5     # alto de las tarjetas de materia
 
 # Resolución de las caras horneadas con texto chico (victoria y ayuda): se dibujan al doble.
