@@ -114,6 +114,14 @@ adb logcat -s godot
 
 El SDK y el JDK se configuran una vez por máquina en **Editor > Editor Settings > Export > Android** (no se versionan): `Android SDK Path` y `Java SDK Path`. Para subir a Play hace falta un keystore de release propio y exportar un AAB con Gradle; todavía no está configurado.
 
+El preset deja fuera del paquete todo lo que es solo de desarrollo (campo **Excluir filtros** / *Exclude filters*):
+
+```text
+tests/*, docs/*, tools/*, .agents/*, addons/godot_ai/*, addons/godot_ai/**/*, scripts/dev_taller.gd, scripts/dev_knobs.gd, scenes/dev_taller.tscn, AGENTS.md, README.md, skills-lock.json
+```
+
+`addons/godot_ai/` es el complemento de depuración (unos 3 MB); su propio complemento de exportación quita el autoload `_mcp_game_helper` del paquete, así que el juego exportado no lo necesita. `export_presets.cfg` no se versiona, así que si se regenera el preset hay que volver a pegar este filtro.
+
 ## Estado
 
 En desarrollo. Lo que viene:
