@@ -19,10 +19,7 @@ static var HEAD_GAP := 0.22      # aire entre la cabecera y sus fichas
 static var SEC_GAP := 0.5        # aire entre secciones
 const PX := 133                  # píxeles de la cara horneada por unidad del mundo
 
-# Encuadre de la cámara en esta mesa
-static var FIT_PAD_W := 0.4      # aire a los lados de la mesa al encuadrar el ancho
-static var FIT_VIEW_H := 8.0     # alto mínimo que debe caber en pantalla
-static var FIT_MARGIN := 1.2     # alejamiento sobre el ajuste justo (1.0 = justo)
+# Encuadre de la cámara: la distancia es la misma que en todas las estaciones (`CamView.VIEW_DIST`).
 static var PAN_PAD_X := 0.10
 static var PAN_PAD_Y := 0.11     # aire arriba y abajo al recorrer (fracción del alto visible)
 
@@ -183,11 +180,6 @@ static func grid_width() -> float:
 ## Ancho de la mesa: las fichas de una fila más el aire extra entre parejas.
 func _width() -> float:
 	return grid_width()
-
-## Distancia de cámara para que quepa el ancho de la mesa.
-func fit_distance() -> float:
-	var need := Vector2(_width() + FIT_PAD_W, FIT_VIEW_H)
-	return CamView.distance_for(get_viewport(), need) * FIT_MARGIN
 
 ## Cuánto se puede desplazar la cámara sin perder de vista la mesa.
 func pan_bounds(dist: float) -> Vector2:

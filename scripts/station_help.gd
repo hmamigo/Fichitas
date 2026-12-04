@@ -15,9 +15,7 @@ static var GAP := 0.16              # aire entre cabecera y pasos, y entre pasos
 
 # Encuadre y desplazamiento: los mismos valores que la mesa de Materias (`StationSubjects`),
 # así la ayuda se recorre igual: vertical, con zoom de dos dedos y recordando dónde quedó.
-static var FIT_PAD_W := 0.15   # aire a los lados de la mesa al encuadrar el ancho
-static var FIT_VIEW_H := 4.55  # alto que debe caber
-static var FIT_MARGIN := 1.6   # alejamiento sobre el ajuste justo
+# La distancia de la cámara es la misma que en todas las estaciones (`CamView.VIEW_DIST`).
 static var PAN_PAD_X := 0.10
 static var PAN_PAD_Y := 0.11   # aire arriba y abajo al recorrer (fracción del alto visible)
 
@@ -255,11 +253,6 @@ func clear() -> void:
 		(tb as Node).queue_free()
 	_tables.clear()
 	_height = 0.0
-
-## Distancia de cámara para que quepa el ancho de la mesa (como en Materias).
-func fit_distance() -> float:
-	var need := Vector2(CARD_W + FIT_PAD_W, FIT_VIEW_H)
-	return CamView.distance_for(get_viewport(), need) * FIT_MARGIN
 
 ## Cuánto se puede desplazar la cámara sin perder de vista la mesa.
 func pan_bounds(dist: float) -> Vector2:

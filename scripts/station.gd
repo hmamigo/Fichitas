@@ -12,9 +12,9 @@ extends Node3D
 @warning_ignore("unused_signal")
 signal sfx(name: String)
 
-## Distancia de la cámara que encuadra la mesa. El menú no la usa: su encuadre lo fija `Board`.
+## Distancia de la cámara a la mesa: una sola para todas las estaciones (`CamView.VIEW_DIST`).
 func fit_distance() -> float:
-	return 0.0
+	return CamView.VIEW_DIST
 
 ## Semiejes (X, Z) que se puede desplazar la cámara sin perder la mesa. Cero si no se recorre.
 func pan_bounds(_dist: float) -> Vector2:

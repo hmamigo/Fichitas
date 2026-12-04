@@ -17,7 +17,7 @@ func _init() -> void:
 func _run() -> void:
 	var knobs: Array = DevKnobs.all()
 	print("Tabla")
-	check(knobs.size() >= 55, "%d perillas en tres grupos" % knobs.size())
+	check(knobs.size() >= 40, "%d perillas en tres grupos" % knobs.size())
 	var keys: Dictionary = {}
 	var groups: Dictionary = {}
 	for k in knobs:

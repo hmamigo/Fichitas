@@ -279,7 +279,7 @@ func _run() -> void:
 	await create_timer(3.5).timeout
 	check(main.state == main.S.WIN, "victoria del último nivel")
 	check(main.board.win_station.pairs.size() == 16 and main.board.win_station.pairs_total == 8, "la victoria muestra las 8 parejas del nivel, sin tope")
-	check(main.board.win_station.pan_bounds(main.board.win_station.fit_distance()).y > 0.0, "con muchas parejas la victoria se recorre en vertical")
+	check(is_zero_approx(main.board.win_station.pan_bounds(main.board.win_station.fit_distance()).y), "con 8 parejas la victoria entra entera a la distancia única de las estaciones")
 	main._on_next()
 	check(main.state == main.S.SUBJECTS and Progress.subj_level("qui") == steps.size() + 1, "materia completada vuelve a materias")
 	main._go_subjects()

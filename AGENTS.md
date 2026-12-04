@@ -23,7 +23,7 @@ Guía para agentes (y personas) que trabajan en **Fichitas**: un juego 3D educat
   - **Asociación**: fichas visibles; se toca una y luego su pareja (sin arrastrar).
 - Relaciones entre fichas: pregunta ↔ respuesta, imagen ↔ palabra, concepto ↔ definición, elemento ↔ símbolo.
 - Niveles progresivos: cada nivel suma más parejas.
-- Tablero: **siempre 2 columnas** (fichas grandes), con el mismo desplazamiento y zoom que Materias: vertical (el horizontal solo aparece al acercar), con inercia, empezando por la primera fila. Al empezar se ven `Board.FIT_ROWS` filas y la siguiente asoma para invitar a deslizar. Los niveles se dividen en **rondas** de como mucho `Levels.ROUND_PAIRS` (6) parejas, repartidas parejo (`Levels.round_sizes`: 14 -> 5+5+4); al terminar una ronda salen fichas nuevas y la cámara se desliza (`Board.GLIDE_SECS`, 0,45 s; un toque del jugador la corta) desde donde estaba hasta la primera fila y el zoom 1×, el contador sigue sumando (`matched_pairs` incluye las rondas hechas), el subtítulo muestra "Ronda 1/3" (sin el modo, por falta de ancho) y `won` se emite solo al terminar la última. `main` cuenta las parejas del nivel con `cur_pairs`, no con las fichas en pantalla.
+- Tablero: **siempre 2 columnas** (fichas grandes), con el mismo desplazamiento y zoom que Materias: vertical (el horizontal solo aparece al acercar), con inercia, empezando por la primera fila. Al empezar se ven `Board.FIT_ROWS` filas y la siguiente asoma para invitar a deslizar. El tablero conserva su encuadre de juego; las demás vistas comparten una sola distancia de cámara (`CamView.VIEW_DIST`). Los niveles se dividen en **rondas** de como mucho `Levels.ROUND_PAIRS` (6) parejas, repartidas parejo (`Levels.round_sizes`: 14 -> 5+5+4); al terminar una ronda salen fichas nuevas y la cámara se desliza (`Board.GLIDE_SECS`, 0,45 s; un toque del jugador la corta) desde donde estaba hasta la primera fila y el zoom 1×, el contador sigue sumando (`matched_pairs` incluye las rondas hechas), el subtítulo muestra "Ronda 1/3" (sin el modo, por falta de ancho) y `won` se emite solo al terminar la última. `main` cuenta las parejas del nivel con `cur_pairs`, no con las fichas en pantalla.
 - Al completar un nivel: solo avanzar. **Sin cronómetro ni estrellas.**
 - Sonido: efectos simples (giro de ficha, toque, acierto, error). **Sin música** por ahora.
 
@@ -172,7 +172,7 @@ Fichitas/
 |---|---|
 | `main.gd` | Orquesta estados, niveles, guardado y vuelos de cámara; conecta las señales. |
 | `board.gd` | El mundo 3D: cámara, entorno, suelo, entrada táctil, fichas y reglas de los dos modos. Emite `won`, `pair_done` y `sfx` (repite el de las estaciones). Guarda las estaciones en un registro (`stations`, por nombre: pose, paneo, visibilidad, suelo y toque recorren el registro y no hay una rama por estación), el encuadre (pose, paneo, huecos del suelo), el avance de la partida y dónde quedó cada lista. |
-| `station.gd` | Base de todas las mesas del mundo (`Station`): el contrato común (encuadre, paneo, desplazamiento inicial, huecos del suelo, toque y si recuerda la vista) con valores neutros. Cada estación sobrescribe solo lo que cambia. |
+| `station.gd` | Base de todas las mesas del mundo (`Station`): el contrato común (encuadre, paneo, desplazamiento inicial, huecos del suelo, toque y si recuerda la vista) con valores neutros. La distancia de cámara es una sola para todas (`CamView.VIEW_DIST`). Cada estación sobrescribe solo lo que cambia. |
 | `station_menu.gd` | Mesa del menú: rótulo "Menú principal" y las losetas Jugar, Recorrido general y Álbum. |
 | `station_subjects.gd` | Mesas de una lista de la navegación de materias (una por cabecera). Hay tres instancias: categorías, materias y temas. |
 | `catalog.gd` | El árbol del catálogo (`Catalog`): categoría → materia (grupo o paquete suelto) → tema, y las estadísticas que suman las tarjetas de una materia o una categoría. Solo funciones, sin estado. |
@@ -195,7 +195,7 @@ Fichitas/
 | `levels.gd` | Tamaños de nivel, selección de parejas y repaso espaciado. |
 | `packs.gd` | Catálogo liviano (solo JSON y rutas, sin texturas), carga bajo demanda (`hydrate`/`release`), paquetes oficiales y externos, y categorías (`CATEGORIES`). |
 | `pack_import.gd` | Importa `.zip` externos con validación estricta. |
-| `cam_view.gd` | Geometría de la vista: qué entra en pantalla y a qué distancia. |
+| `cam_view.gd` | Geometría de la vista: qué entra en pantalla y a qué distancia; guarda `VIEW_DIST`, la distancia única de la cámara a todas las estaciones. |
 | `floor_cubes.gd` | Suelo de cubos de colores, dos tamaños y distinta profundidad, en un solo `MultiMesh` de cajas simples. |
 | `dev_taller.gd` | Taller de ajuste (solo desarrollo): contenido de mentira, botones de estación y panel de perillas. No se exporta. |
 | `dev_knobs.gd` | Tabla de perillas del taller: rango, lectura, escritura y qué refrescar de cada número ajustable. |

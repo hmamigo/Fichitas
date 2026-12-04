@@ -23,9 +23,7 @@ const BTN_PPU := 128           # píxeles por unidad del mundo en la cara del bo
 const HEAD_GAP := 0.26         # aire entre la cabecera y la sección
 
 # Encuadre y desplazamiento: como el álbum, así la sección se recorre igual.
-static var FIT_PAD_W := 0.4    # aire a los lados de la mesa al encuadrar el ancho
-static var FIT_VIEW_H := 8.0   # alto mínimo que debe caber en pantalla
-static var FIT_MARGIN := 1.2   # alejamiento sobre el ajuste justo (1.0 = justo)
+# La distancia de la cámara es la misma que en todas las estaciones (`CamView.VIEW_DIST`).
 static var PAN_PAD_X := 0.10
 static var PAN_PAD_Y := 0.11   # aire arriba y abajo al recorrer (fracción del alto visible)
 
@@ -165,11 +163,6 @@ func clear() -> void:
 	title = ""
 	pairs_total = 0
 	dom_count = 0
-
-## Distancia de cámara para que quepa el ancho de la mesa (como en el álbum).
-func fit_distance() -> float:
-	var need := Vector2(StationAlbum.grid_width() + FIT_PAD_W, FIT_VIEW_H)
-	return CamView.distance_for(get_viewport(), need) * FIT_MARGIN
 
 ## Cuánto se puede desplazar la cámara sin perder de vista la mesa (solo al acercar).
 func pan_bounds(dist: float) -> Vector2:

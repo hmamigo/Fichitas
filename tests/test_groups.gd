@@ -82,7 +82,8 @@ func _run() -> void:
 	var card: Dictionary = main._group_card(Packs.group_by_id(main.groups, "gt"), kids)
 	check(card["id"] == "grp:gt" and card["sub"] == "2 temas" and not bool(card["locked"]) and str(card["sub2"]).begins_with("Dominadas 0 de"), "la tarjeta de la materia suma sus temas: %s · %s" % [card["sub"], card["sub2"]])
 
-	b.cam_z = 1.5
+	var keep_z: float = minf(1.5, b.subject_station.pan_bounds(b.subject_station.fit_distance()).y)
+	b.cam_z = keep_z
 	await process_frame
 	main._open_group("gt")
 	await create_timer(1.2).timeout   # el vuelo a la derecha dura 0,9 s
@@ -105,7 +106,7 @@ func _run() -> void:
 	main._on_back()
 	await create_timer(1.1).timeout   # el vuelo de regreso a la izquierda
 	check(main._nav == ["cat:exploradores"] and b.station == "subjects" and _keys(b.subject_station).size() == keys1.size(), "Atrás en los temas vuelve a las materias de la categoría, a la izquierda")
-	check(is_equal_approx(b.cam_z, 1.5) and main.ui.subjects_back_label.text == "Categorías", "y esa lista queda donde estaba (z=%.2f)" % b.cam_z)
+	check(is_equal_approx(b.cam_z, keep_z) and main.ui.subjects_back_label.text == "Categorías", "y esa lista queda donde estaba (z=%.2f)" % b.cam_z)
 	main._on_back()
 	await create_timer(1.1).timeout
 	check(main._nav.is_empty() and b.station == "cats" and main.ui.subjects_back_label.text == "Menú", "Atrás en las materias vuelve a las categorías")

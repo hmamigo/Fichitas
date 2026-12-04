@@ -14,10 +14,7 @@ var GAP: float = Cards.TILE_GAP
 var FACE_W: int = int(CARD_W * Cards.PX)
 var FACE_H: int = int(CARD_H * Cards.PX)
 
-# Encuadre de la cámara en esta mesa: las dos losetas, sin que toquen los bordes.
-static var FIT_PAD_W := 2.6         # aire a los lados (la mesa completa mide 4,5 de ancho)
-static var FIT_PAD_H := 2.0         # aire arriba y abajo
-
+# Encuadre de la cámara: la distancia es la misma que en todas las estaciones (`CamView.VIEW_DIST`).
 static var LABEL_H := 1.0           # rótulo plano con el título (no se toca)
 
 var tiles: Array = []
@@ -78,11 +75,6 @@ func clear() -> void:
 		_table.queue_free()
 		_table = null
 	_height = 0.0
-
-## Distancia de cámara a la que caben las dos losetas con aire alrededor.
-func fit_distance() -> float:
-	var need := Vector2(CARD_W + FIT_PAD_W, _height + FIT_PAD_H)
-	return CamView.distance_for(get_viewport(), need)
 
 ## Zona libre del suelo bajo la mesa, en coordenadas del mundo (la mesa es el origen).
 func clear_rect() -> Rect2:

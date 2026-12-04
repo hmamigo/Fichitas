@@ -46,7 +46,7 @@ No hay pantallas 2D que se cambian. Todo ocurre sobre el mismo suelo de cubos de
 | **Álbum de datos curiosos** | Fichas iguales a las del juego, con cada pareja agrupada y la cámara moviéndose en vertical. |
 | **Cómo jugar** | Una mesa a la izquierda del álbum con cinco pasos (elegir, Memoria, Asociación, desplazar y acercar, sumar niveles) en rótulos planos, y una demo animada de cada modo con su pie de texto. |
 
-La cámara no rota libremente: solo hace zoom y se desplaza.
+La cámara no rota libremente: solo hace zoom y se desplaza. Todas las estaciones comparten una única distancia de cámara (`CamView.VIEW_DIST`, 20 por omisión y ajustable desde el taller); el tablero de juego conserva su encuadre según las filas del nivel.
 
 ## Estilo visual
 

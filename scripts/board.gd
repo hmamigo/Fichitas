@@ -13,7 +13,8 @@ const TITLE_PPU := 128  # píxeles por unidad del mundo al hornear la franja del
 # Ajustables en caliente desde el taller de desarrollo (`scenes/dev_taller.tscn`).
 static var TILT := 0.35     # inclinación de la cámara en radianes (0,3 ≈ 17°), igual en todas las estaciones
 static var FOV := 35.0
-static var MENU_DIST := 20.0   # distancia de la cámara en el menú: las 3 losetas (alto ≈ 4,3) ocupan ~1/3 del alto visible; calibrada a mano
+# La distancia de la cámara es única para todas las estaciones (`CamView.VIEW_DIST`).
+# El tablero conserva su encuadre de juego (`fit`), que depende de las filas del nivel.
 # Las estaciones van en fila a lo largo de X: ayuda, álbum, menú, categorías, materias, temas, modo,
 # tablero (en el origen) y victoria. Categorías -> materias -> temas -> modo avanzan siempre hacia
 # la derecha (un nivel de la navegación por cada estación, ver `main._go_subjects`).
@@ -100,7 +101,7 @@ var board: Node3D
 var tiles: Array = []
 var cols: int = 0
 var rows: int = 0
-var fit: float = 10.0
+var fit: float = 10.0   # distancia del tablero: se recalcula en `_layout` con las filas del nivel
 var zoom: float = 1.0
 var floor_cubes: FloorCubes
 var _fly: Tween
@@ -663,7 +664,7 @@ func _menu_frame_frac(corners: Array, look_z: float) -> float:
 	for p in corners:
 		var v: Vector3 = (p as Vector3) - target
 		var y_cam: float = v.y * sin(TILT) - v.z * cos(TILT)
-		var depth: float = MENU_DIST - v.y * cos(TILT) - v.z * sin(TILT)
+		var depth: float = CamView.VIEW_DIST - v.y * cos(TILT) - v.z * sin(TILT)
 		var f: float = 0.5 - 0.5 * (y_cam / depth) / tan_half
 		top = minf(top, f)
 		bottom = maxf(bottom, f)
@@ -672,7 +673,7 @@ func _menu_frame_frac(corners: Array, look_z: float) -> float:
 ## Pose de la estación activa: a dónde mira la cámara, a qué distancia y con cuánto balanceo.
 func _pose() -> Dictionary:
 	if station == "menu":
-		return {"target": Vector3(MENU_X, MENU_LOOK_Y, menu_look_z), "dist": MENU_DIST, "tilt": TILT, "yaw": 0.0}
+		return {"target": Vector3(MENU_X, MENU_LOOK_Y, menu_look_z), "dist": CamView.VIEW_DIST, "tilt": TILT, "yaw": 0.0}
 	var st: Station = stations.get(station)
 	if st != null:
 		var p: Vector3 = st.position

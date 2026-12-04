@@ -16,10 +16,7 @@ var FACE_W: int = int(CARD_W * Cards.PX)
 var FACE_H: int = int(CARD_H * Cards.PX)
 var FACE_LABEL_H: int = int(LABEL_H * Cards.PX)   # LABEL_H × PX
 
-# Encuadre de la cámara en esta mesa
-static var FIT_PAD_W := 0.15   # aire a los lados de la tarjeta al encuadrar el ancho
-static var FIT_ROWS := 2.6     # filas (en alto de tarjeta) que deben caber en pantalla
-static var FIT_MARGIN := 1.6   # alejamiento sobre el ajuste justo (1.0 = justo); a mano
+# Encuadre de la cámara: la distancia es la misma que en todas las estaciones (`CamView.VIEW_DIST`).
 static var PAN_PAD_X := 0.10   # margen extra del paneo horizontal
 static var PAN_PAD_Y := 0.11   # aire arriba y abajo al recorrer (fracción del alto visible)
 
@@ -117,11 +114,6 @@ func clear() -> void:
 	_tables.clear()
 	_rects.clear()
 	_height = 0.0
-
-## Distancia de cámara para que quepa la tarjeta (y se vean varias filas).
-func fit_distance() -> float:
-	var need := Vector2(CARD_W + FIT_PAD_W, FIT_ROWS * CARD_H)
-	return CamView.distance_for(get_viewport(), need) * FIT_MARGIN
 
 ## Cuánto se puede desplazar la cámara sin perder de vista la mesa.
 func pan_bounds(dist: float) -> Vector2:
