@@ -39,7 +39,7 @@ const Z_FAR := 38
 const Z_NEAR := 38
 # Perspectiva atmosférica: todos los cubos se mezclan con el color de la niebla del tablero
 # (Board.FOG_COLOR), así el fondo no compite con los colores de las fichas. 0 = sin mezcla.
-const FADE_COLOR := Color("b9d2ee")
+const FADE_COLOR := Color("39548d")   # azul de la noche: los cubos se apagan hacia el fondo
 static var FADE := 0.50
 static var NEAR_PALE := 0.18   # junto a la mesa, un poco más pálidos (mandan los colores de las fichas)
 static var TALL_LIGHT := 0.22  # cuanto más alto, más claro: así la profundidad también se ve desde arriba

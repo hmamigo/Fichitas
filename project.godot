@@ -49,5 +49,5 @@ renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=2
 anti_aliasing/quality/msaa_3d=2
-environment/defaults/default_clear_color=Color(0.81, 0.89, 0.98, 1)
+environment/defaults/default_clear_color=Color(0.063, 0.114, 0.220, 1)
 anti_aliasing/quality/msaa_3d.mobile=0

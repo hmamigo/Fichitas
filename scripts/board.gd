@@ -41,24 +41,34 @@ const REST_Y := 0.06   # altura de las fichas pendientes: separadas de la losa
 const MATCH_Y := -0.09  # las resueltas se hunden en la losa
 const FLASH_Y := 0.15      # altura del destello sobre las fichas pendientes
 const MATCH_ALPHA := 0.68  # opacidad de las fichas resueltas (un poco translúcidas)
-# Iluminación (ajustable en pruebas con las flechas ↑ ↓ del teclado; el valor sale en la consola)
-const LIGHT_ENERGY := 0.30    # luz direccional principal
-const FILL_ENERGY := 0.1     # luz de relleno (sin sombras)
-const AMBIENT_ENERGY := 0.20  # luz ambiental
-const SKY_ENERGY := 0.20      # brillo del entorno (reflejos)
-const CLEARCOAT := 0.8        # barniz de las caras
+# Iluminación de noche: luna fría que dibuja las sombras y una lámpara cálida que sigue a la mesa.
+# Ajustables en el taller (dev_knobs) y con las flechas ↑ ↓ del taller de pruebas de luz.
+static var MOON_ENERGY := 0.40     # luz direccional (la que proyecta sombras)
+static var WARM_ENERGY := 0.55     # lámpara cálida sobre la mesa, sin sombras propias
+static var AMBIENT_ENERGY := 0.2  # luz ambiental fría: lo justo para no perder el relieve
+static var SKY_ENERGY := 0.13      # brillo del entorno (reflejos del metal)
+const CLEARCOAT := 0.8             # barniz de las caras
+# Motas de luz: polvo tenue que flota detrás de las mesas y acompaña a la cámara en cada estación.
+static var MOTE_ALPHA := 1.5    # opacidad máxima de cada mota (se ajusta en el taller, grupo Luz)
+const MOTE_COUNT := 150
+const MOTE_LIFE := 14.0
+const MOTE_DROP := 2.0           # altura del centro del campo por debajo del punto de mira
+const MOTE_BOX := Vector3(7.0, 1.6, 7.0)  # alrededor de la mesa; lo que queda bajo la losa se oculta solo
+const WARM_HEIGHT := 2.4          # altura de la lámpara sobre el punto de mira
+const WARM_RANGE := 16.0
 # Chispas al emparejar (ajustables)
 const MOBILE_SCALE_3D := 0.75   # en móvil el 3D se dibuja a esta fracción de la resolución; la interfaz (2D) sigue nítida
 static var SHADOW_REACH := 20.0 #7.0      # hasta dónde llegan las sombras desde la mesa que mira la cámara: menos alcance, texeles más finos
 static var FIT_ROWS := 3.5          # filas de fichas que se ven a la vez al empezar una ronda (la cuarta asoma: invita a deslizar)
 static var PAN_PAD_Y := 0.12        # aire arriba y abajo al recorrer el tablero (fracción del alto visible)
 static var GLIDE_SECS := 0.45       # lo que tarda la cámara en volver a la primera fila al pasar de ronda
-const SPARK_AMOUNT := 22       # estrellas por ficha
-const SPARK_LIFE := 0.80       # segundos que viven
-const SPARK_SIZE := 0.24       # lado de cada estrella
-const SPARK_GOLD := Color("ffb400")   # dorado intenso: se distingue sobre las fichas claras
-const SPARK_ORANGE := Color("ff8a00")  # al apagarse
-const SPARK_PALE := Color("fffdf2")
+const SPARK_AMOUNT := 26         # estrellas por ficha
+const SPARK_LIFE := 0.95         # segundos que viven
+const SPARK_SIZE := 0.28         # lado de cada estrella (incluye el halo)
+# Colores por encima de 1: el glow de escritorio los recoge y en móvil siguen siendo blancos cálidos.
+const SPARK_PALE := Color(2.4, 2.3, 2.0)
+const SPARK_GOLD := Color(2.2, 1.4, 0.35)
+const SPARK_ORANGE := Color(1.6, 0.62, 0.12)
 
 class Tile:
 	var node: Node3D
@@ -141,13 +151,17 @@ var ring_mesh: ArrayMesh
 var halo_mesh: ArrayMesh
 var ground_mat: StandardMaterial3D
 var far_mat: StandardMaterial3D
-var fill: DirectionalLight3D
+var warm: OmniLight3D          # lámpara cálida: acompaña al punto de mira, sin sombras
+var motes: CPUParticles3D      # polvo luminoso detrás de las mesas, sigue a la cámara
 
-const FOG_COLOR := Color("b9d2ee")
+const FOG_COLOR := Color("101d38")   # fondo y niebla de la noche
+const MOON_COLOR := Color("a9c8ff")
+const WARM_COLOR := Color("ffd6a0")
+const AMBIENT_COLOR := Color("93aedb")
 
 ## Color del suelo al borde de la pantalla: también es el fondo lejano de la escena.
 func _ground_edge() -> Color:
-	return Color("6f92bd")
+	return Color("22345c")
 
 func _ready() -> void:
 	_make_textures()
@@ -390,11 +404,32 @@ func _clear_tiles() -> void:
 
 # ---------- Construcción de la escena ----------
 
+## Estrella con halo: cada chispa lleva su propio resplandor, así se ve brillante incluso en
+## móvil (donde el glow de pantalla completa está apagado por coste).
+func _spark_texture() -> ImageTexture:
+	var icon := UiTheme.icon("star", 48, Color.WHITE)
+	if icon == null:
+		return null
+	var star: Image = icon.get_image().duplicate()
+	if star.is_compressed() and star.decompress() != OK:
+		return null
+	star.convert(Image.FORMAT_RGBA8)
+	var n := 96
+	star.resize(n, n, Image.INTERPOLATE_LANCZOS)
+	var glow: Image = UiTheme.radial_glow(n, Color.WHITE).get_image()
+	var img := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var ga: float = (glow.get_pixel(x, y) as Color).a * 0.45
+			var sa: float = (star.get_pixel(x, y) as Color).a
+			img.set_pixel(x, y, Color(1, 1, 1, clampf(ga + sa * (1.0 - ga), 0.0, 1.0)))
+	return ImageTexture.create_from_image(img)
+
 func _make_textures() -> void:
 	back_tex = TileLook.back_texture()
 	bezel_tex = TileLook.bezel_texture()
-	# Chispas: la estrella del tema, blanca, para poder teñirla desde el color de la partícula
-	spark_tex = UiTheme.icon("star", 64, Color.WHITE)
+	# Chispas: estrella con halo suave, blanca, para teñirla desde el color de la partícula
+	spark_tex = _spark_texture()
 	spark_mesh = _spark_mesh() if spark_tex != null else null
 	gold = TileLook.gold_material(bezel_tex)
 
@@ -405,11 +440,11 @@ func _make_textures() -> void:
 func _ground_texture() -> ImageTexture:
 	var n := 128
 	var img := Image.create_empty(n, n, false, Image.FORMAT_RGB8)
-	var mid := Color("f4f8ff")    # justo bajo el tablero
-	var ring := Color("b8cef0")   # anillo que lo enmarca
+	var mid := Color("b9d0f5")    # justo bajo el tablero: la mesa todavía recibe luz
+	var ring := Color("6d8ac4")   # anillo que lo enmarca
 	var out := _ground_edge()
-	var cool := Color("e2d8ff")   # mancha fría (arriba a la izquierda)
-	var warm := Color("d8f4e8")   # mancha verde (abajo a la derecha)
+	var cool := Color("9ab4ee")   # mancha fría (arriba a la izquierda)
+	var warm := Color("d9c3a8")   # mancha cálida (abajo a la derecha)
 	for y in n:
 		var fy: float = (float(y) + 0.5) / float(n)
 		for x in n:
@@ -434,23 +469,23 @@ func _make_sky() -> Sky:
 		var t: float = float(y) / 255.0
 		var col: Color
 		if t < 0.5:
-			col = Color("ffffff").lerp(Color("dbe7ff"), t * 2.0)
+			col = Color("101d38").lerp(Color("2a3d6b"), t * 2.0)
 		else:
-			col = Color("b4c2de").lerp(Color("5b6b8c"), (t - 0.5) * 2.0)
+			col = Color("2a3d6b").lerp(Color("0d162b"), (t - 0.5) * 2.0)
 		img.fill_rect(Rect2i(0, y, 512, 1), col)
-	# Focos: [centro, alto, brillo]; el de arriba es la luz principal (cenit)
-	for band in [[18, 54, 0.95], [96, 30, 0.55], [168, 44, 0.28]]:
+	# Focos: [centro, alto, brillo]; el de arriba hace de luna en los reflejos del oro
+	for band in [[18, 54, 0.62], [96, 30, 0.30], [168, 44, 0.16]]:
 		var y0: int = band[0]
 		var bh: int = band[1]
 		for y in range(y0, mini(y0 + bh, 256)):
 			var f: float = 1.0 - absf(float(y - y0) / float(bh) - 0.5) * 2.0
 			f = pow(clampf(f, 0.0, 1.0), 0.6) * float(band[2])
 			img.fill_rect(Rect2i(0, y, 512, 1), (img.get_pixel(0, y) as Color).lerp(Color.WHITE, f))
-	# Brillo del horizonte: un tinte de color que separa el cielo del suelo
-	var glow := Color("ffe6c0")
+	# Brillo del horizonte: un tinte cálido muy tenue bajo la luna
+	var glow := Color("ffd6a0")
 	for y in range(96, 180):
 		var f: float = 1.0 - absf(float(y) - 138.0) / 42.0
-		f = pow(clampf(f, 0.0, 1.0), 1.4) * 0.20
+		f = pow(clampf(f, 0.0, 1.0), 1.4) * 0.10
 		img.fill_rect(Rect2i(0, y, 512, 1), (img.get_pixel(0, y) as Color).lerp(glow, f))
 	var sm := PanoramaSkyMaterial.new()
 	sm.panorama = ImageTexture.create_from_image(img)
@@ -458,6 +493,59 @@ func _make_sky() -> Sky:
 	var sky := Sky.new()
 	sky.sky_material = sm
 	return sky
+
+## Polvo de luz detrás de las mesas: puntos difusos que derivan sin rumbo. El emisor acompaña a la
+## cámara para que haya motas en todas las estaciones, pero las partículas viven en el mundo: al
+## desplazarse, se mueven con el suelo y las mesas, no pegadas a la pantalla.
+func _make_motes() -> void:
+	var q := QuadMesh.new()
+	q.size = Vector2(0.24, 0.24)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_texture = UiTheme.radial_glow(64, Color.WHITE)
+	m.vertex_color_use_as_albedo = true
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	m.render_priority = 1
+	q.material = m
+	motes = CPUParticles3D.new()
+	# Antes del `preprocess`: si no, el campo se rellena en el origen y algunas motas salen
+	# por encima de la mesa del tablero (y se ven sobre las fichas).
+	motes.position = Vector3(MENU_X, -MOTE_DROP, 0.0)
+	motes.mesh = q
+	motes.amount = MOTE_COUNT
+	motes.lifetime = MOTE_LIFE
+	motes.preprocess = MOTE_LIFE  # el campo nace lleno, no tarda en aparecer
+	motes.emitting = true
+	motes.local_coords = false    # coordenadas del mundo: con el paneo se mueven como el suelo y las mesas
+	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	motes.emission_box_extents = MOTE_BOX
+	motes.direction = Vector3.ZERO
+	motes.spread = 180.0
+	motes.initial_velocity_min = 0.06
+	motes.initial_velocity_max = 0.22
+	motes.gravity = Vector3.ZERO
+	motes.damping_min = 0.0
+	motes.damping_max = 0.0
+	motes.scale_amount_min = 0.45
+	motes.scale_amount_max = 1.05
+	motes.color_ramp = _mote_ramp()
+	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(motes)
+
+## Fundido de entrada y salida para que las motas no aparezcan ni desaparezcan de golpe.
+func _mote_ramp() -> Gradient:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.15, 0.85, 1.0])
+	var c := Color(0.78, 0.87, 1.0)
+	g.colors = PackedColorArray([
+		Color(c.r, c.g, c.b, 0.0),
+		Color(c.r, c.g, c.b, MOTE_ALPHA),
+		Color(c.r, c.g, c.b, MOTE_ALPHA),
+		Color(c.r, c.g, c.b, 0.0)])
+	return g
 
 ## Resolución del 3D según la plataforma: en móvil baja (mucho menos trabajo por pantalla) y se
 ## amplía con filtro bilineal; la capa 2D (interfaz y textos) no se ve afectada.
@@ -471,7 +559,7 @@ func _build_environment() -> void:
 	env.background_color = FOG_COLOR
 	env.sky = _make_sky()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("cfe0f5")
+	env.ambient_light_color = AMBIENT_COLOR
 	env.ambient_light_energy = AMBIENT_ENERGY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.glow_enabled = not OS.has_feature("mobile")   # en móvil cuesta pasadas de pantalla completa y casi no se nota
@@ -488,10 +576,11 @@ func _build_environment() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	# Luna: luz fría y oblicua, la única que proyecta sombras (las sombras largas delatan la noche).
 	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-62, 152, 0)
-	sun.light_color = Color("fff4e2")
-	sun.light_energy = LIGHT_ENERGY
+	sun.rotation_degrees = Vector3(-48, 152, 0)
+	sun.light_color = MOON_COLOR
+	sun.light_energy = MOON_ENERGY
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.5
@@ -506,13 +595,15 @@ func _build_environment() -> void:
 	# se mantiene hasta cerca del borde, sin dejar de difuminarse del todo.
 	sun.directional_shadow_fade_start = 0.95
 	add_child(sun)
-	# Luz de relleno: quita dureza a las sombras sin coste (sin sombras propias)
-	fill = DirectionalLight3D.new()
-	fill.rotation_degrees = Vector3(-38, -28, 0)
-	fill.light_color = Color("cfe2ff")
-	fill.light_energy = FILL_ENERGY
-	fill.shadow_enabled = false
-	add_child(fill)
+	# Lámpara cálida sobre la mesa: suaviza las sombras y deja un charco de luz sin pagar
+	# un segundo mapa de sombras. Sigue al punto de mira en `_update_cam`.
+	warm = OmniLight3D.new()
+	warm.light_color = WARM_COLOR
+	warm.light_energy = WARM_ENERGY
+	warm.omni_range = WARM_RANGE
+	warm.shadow_enabled = false
+	add_child(warm)
+	_make_motes()
 	# Suelo cercano: degradado radial que enmarca el tablero (se ajusta en _layout)
 	ground_pad = MeshInstance3D.new()
 	ground_mesh = PlaneMesh.new()
@@ -721,6 +812,12 @@ func _update_cam() -> void:
 	# El alcance de las sombras sigue a la cámara: con un límite fijo desaparecían al alejarse
 	# (niveles grandes, menú, materias), justo cuando más se ve el suelo bajo las mesas.
 	sun.directional_shadow_max_distance = d + SHADOW_REACH
+	# La lámpara cálida viaja con la mesa mirada (también durante el vuelo entre estaciones).
+	if warm != null:
+		warm.position = target + Vector3(0.0, WARM_HEIGHT, 0.0)
+	# El polvo va más abajo que las mesas: se ve detrás de ellas en cualquier estación.
+	if motes != null:
+		motes.position = target - Vector3(0.0, MOTE_DROP, 0.0)
 	cam.look_at(target, Vector3.UP)
 
 ## Límites del paneo (semiejes en X y Z) de la estación activa.
@@ -877,10 +974,21 @@ func _blocked(pos: Vector2) -> bool:
 			return true
 	return false
 
-func _apply_light() -> void:
-	sun.light_energy = LIGHT_ENERGY * light_scale
+func apply_lighting() -> void:
+	if sun == null or env == null:
+		return
+	sun.light_energy = MOON_ENERGY * light_scale
 	env.ambient_light_energy = AMBIENT_ENERGY * light_scale
-	print("Luz x%.2f: direccional %.2f, ambiental %.2f" % [light_scale, sun.light_energy, env.ambient_light_energy])
+	if warm != null:
+		warm.light_energy = WARM_ENERGY * light_scale
+	if motes != null:
+		motes.color_ramp = _mote_ramp()   # la perilla de opacidad se aplica en caliente
+	print("Luz x%.2f: luna %.2f, cálida %.2f, ambiental %.2f" % [
+		light_scale, sun.light_energy, warm.light_energy if warm != null else -1.0,
+		env.ambient_light_energy])
+
+func _apply_light() -> void:
+	apply_lighting()
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and (e as InputEventKey).pressed and OS.is_debug_build():
@@ -1077,6 +1185,9 @@ func _match(t: Tile) -> void:
 	t.body_mat.roughness = 0.38
 	t.face_mat.albedo_color = Color(0.70, 0.80, 0.74, MATCH_ALPHA)
 	t.back_mat.albedo_color = Color(0.70, 0.80, 0.74, MATCH_ALPHA)
+	# Las resueltas se apagan un poco también por emisión, no solo por albedo.
+	t.face_mat.emission_energy_multiplier = TileLook.FACE_GLOW * 0.35
+	t.back_mat.emission_energy_multiplier = TileLook.FACE_GLOW * 0.35
 	# Las superficies transparentes no escriben profundidad: el cuerpo va antes que las caras
 	for m in [t.body_mat, t.face_mat, t.back_mat]:
 		(m as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -1136,7 +1247,7 @@ func _sparks(t: Tile) -> void:
 	p.emitting = true
 	# Se limpian solas; si la ficha se libera antes, el tween muere con el nodo
 	var tw := p.create_tween()
-	tw.tween_interval(SPARK_LIFE + 0.25)
+	tw.tween_interval(SPARK_LIFE + 0.10)
 	tw.tween_callback(p.queue_free)
 
 ## Quad con la estrella del tema, siempre de cara a la cámara.

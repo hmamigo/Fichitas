@@ -12,6 +12,10 @@ const FACE := 0.425   # semiancho de la cara de la ficha del tablero (para el bi
 ## Es `static var` para poder ajustarla en vivo desde el taller de desarrollo.
 static var TABLE_GAP := 1.0
 
+# Brillo propio de las caras de las fichas. De noche la iluminación baja, pero las imágenes
+# tienen que seguir siendo legibles: la cara conserva una parte de su color sin depender de la luz.
+static var FACE_GLOW := 0.22
+
 static var _back: ImageTexture
 static var _bezel: ImageTexture
 
@@ -45,6 +49,10 @@ static func face_material(tex: Texture2D, clearcoat: float = 0.6) -> StandardMat
 	m.rim_enabled = true
 	m.rim = 0.25
 	m.rim_tint = 0.3
+	m.emission_enabled = true
+	m.emission = Color.WHITE
+	m.emission_texture = tex
+	m.emission_energy_multiplier = FACE_GLOW
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return m
 

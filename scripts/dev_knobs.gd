@@ -5,6 +5,7 @@ extends RefCounted
 ##   "cam"    -> nada: la cámara relee el valor en cada cuadro.
 ##   "layout" -> volver a construir la estación visible (rehornea las caras).
 ##   "floor"  -> regenerar el suelo de cubos.
+##   "luz"    -> volver a aplicar las energías de luna, lámpara y ambiente.
 ## `key` es la expresión GDScript del valor (`Board.TILT`): sirve de clave al guardar
 ## el ajuste y de texto al imprimir el bloque para pegar en el código.
 ## Para agregar un ajuste nuevo alcanza con sumar un diccionario acá.
@@ -100,6 +101,20 @@ static func all() -> Array:
 		_knob("layout", "Ayuda: alto del pie de la demo", "StationHelp.CAPTION_H", 0.1, 1.2, 0.02,
 			func() -> float: return StationHelp.CAPTION_H,
 			func(v: float) -> void: StationHelp.CAPTION_H = v),
+
+		# ---------- Luz de noche ----------
+		_knob("luz", "Luna (sombras)", "Board.MOON_ENERGY", 0.0, 1.0, 0.01,
+			func() -> float: return Board.MOON_ENERGY,
+			func(v: float) -> void: Board.MOON_ENERGY = v),
+		_knob("luz", "Lámpara cálida", "Board.WARM_ENERGY", 0.0, 3.0, 0.05,
+			func() -> float: return Board.WARM_ENERGY,
+			func(v: float) -> void: Board.WARM_ENERGY = v),
+		_knob("luz", "Luz ambiental", "Board.AMBIENT_ENERGY", 0.0, 0.5, 0.01,
+			func() -> float: return Board.AMBIENT_ENERGY,
+			func(v: float) -> void: Board.AMBIENT_ENERGY = v),
+		_knob("luz", "Opacidad del polvo de luz", "Board.MOTE_ALPHA", 0.0, 2.0, 0.01,
+			func() -> float: return Board.MOTE_ALPHA,
+			func(v: float) -> void: Board.MOTE_ALPHA = v),
 
 		# ---------- Suelo ----------
 		_knob("floor", "Distancia mesa-suelo (SINK)", "FloorCubes.SINK", 0.0, 8.0, 0.1,

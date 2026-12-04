@@ -163,7 +163,7 @@ func _on_knob(knob: Dictionary, value: float, value_label: Label, save: bool = t
 	# Al arrastrar se guarda solo; al cargar el archivo, no hace falta reescribirlo.
 	if save:
 		_save_timer.start()
-	# El grupo de la perilla decide qué hay que refrescar: "cam", "layout" o "floor".
+	# El grupo de la perilla decide qué hay que refrescar: "cam", "layout", "floor" o "luz".
 	var apply: String = str(knob.get("group", "cam"))
 	if apply == "cam":
 		return
@@ -171,6 +171,10 @@ func _on_knob(knob: Dictionary, value: float, value_label: Label, save: bool = t
 	_apply_timer.start()
 
 func _flush() -> void:
+	if _pending.has("luz"):
+		_pending.erase("luz")
+		if board != null:
+			board.apply_lighting()
 	if _pending.has("floor"):
 		_pending.erase("floor")
 		if board != null and board.floor_cubes != null:
