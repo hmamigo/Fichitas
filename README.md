@@ -44,7 +44,7 @@ No hay pantallas 2D que se cambian. Todo ocurre sobre el mismo suelo de cubos de
 | **Tablero** | La partida, con su título (materia, nivel y modo) y el avance ("1 de 3") sobre la mesa. La cámara baja hasta la posición de juego. |
 | **Nivel completado** | Mesa a la derecha del tablero, estilo álbum: cabecera, "Dominadas X de Y", todas las parejas del nivel y el botón de seguir; se recorre en vertical. |
 | **Álbum de datos curiosos** | Fichas iguales a las del juego, con cada pareja agrupada y la cámara moviéndose en vertical. |
-| **Cómo jugar** | Una mesa a la izquierda del álbum con cinco pasos (elegir, Memoria, Asociación, desplazar y acercar, sumar niveles) en rótulos planos, y una demo animada de cada modo con su pie de texto. |
+| **Cómo jugar** | Dos mesas a la izquierda del álbum: una con el título y otra con cuatro pasos numerados (elegir qué practicar, elegir el modo, recorrer la mesa y sumar niveles) en rótulos planos. El modo lleva dos demos animadas (Memoria y Asociación) y el recorrido una tercera de paneo y zoom, cada una con su pie de texto. |
 
 La cámara no rota libremente: solo hace zoom y se desplaza. Todas las estaciones comparten una única distancia de cámara (`CamView.VIEW_DIST`, 20 por omisión y ajustable desde el taller); el tablero de juego conserva su encuadre según las filas del nivel.
 

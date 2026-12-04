@@ -111,11 +111,11 @@ func _run() -> void:
 	main.board.menu_station.tap(hspot, main.board.cam)
 	await process_frame
 	check(main.state == main.S.HELP and main.board.station == "help" and main.ui.hud_bar.visible, "la loseta Cómo jugar abre la estación de ayuda")
-	check(main.board.help_station.labels.size() == 11, "la ayuda muestra tres cabeceras, los seis pasos y los dos pies de demo")
-	check(main.board.help_station._tables.size() == 3, "la ayuda separa las mesas: antes de jugar, los dos modos y en la mesa")
-	check(main.board.help_station.steps.size() == 6 and str(main.board.help_station.steps[1]["name"]).contains("modo"),
-		"el paso 2 es elegir el modo y los pasos llegan hasta 6")
-	check(main.board.help_station.demos.size() == 8, "la ayuda tiene dos demos de 4 fichas de ejemplo")
+	check(main.board.help_station.labels.size() == 9, "la ayuda muestra dos cabeceras, los cuatro pasos y los tres pies de demo")
+	check(main.board.help_station._tables.size() == 2, "la ayuda tiene una mesa de título y otra de instrucciones")
+	check(main.board.help_station.steps.size() == 4 and str(main.board.help_station.steps[1]["name"]).contains("modo"),
+		"el modo va en un solo paso numerado y las instrucciones llegan hasta 4")
+	check(main.board.help_station.demos.size() == 12, "la ayuda tiene tres demos de 4 fichas: Memoria, Asociación y recorrido")
 	await create_timer(1.2).timeout
 	var hvps: Vector2 = main.get_viewport().get_visible_rect().size
 	var hfloor_ok: bool = true
