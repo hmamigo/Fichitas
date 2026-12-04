@@ -184,16 +184,15 @@ Packs.release(pairs: Array) -> void    # suelta las referencias (el motor libera
 **Fila de estaciones propuesta** (X del mundo; hoy entre paréntesis):
 
 ```
- ayuda   menú    categ.  materias  temas   hoja     tablero  victoria
- -47     -37     -27     -21       -15     -9        0       +10
-(-51)   (-31)                     (-15)   (-9)
+ ayuda   álbum   menú    categ.  materias  temas   hoja     tablero  victoria
+ -70     -60     -50     -40     -30       -20     -10       0       +10
 ```
 
-- Cada lista nueva queda a 6 unidades de la anterior (como ya están materias → temas → modo).
-- Hasta F4 el álbum sigue a la izquierda del menú (-47) y la ayuda en -57; cuando el álbum pase a la posición "hoja", la ayuda sube a -47.
-- La estación "hoja" (-9) es la que sigue a un tema: **Modo** si se viene a jugar, **Álbum de un paquete** si se viene al Álbum (ver 4.4).
-- El álbum deja de ser una estación propia a la izquierda del menú; la ayuda se corre a -47.
-- `FloorCubes.X_MIN` (-60) sigue cubriendo todo; revisarlo en el test al mover estaciones.
+- Todas las estaciones quedan a 10 unidades de la anterior (fila pareja).
+- Hasta F4 el álbum sigue a la izquierda del menú (-60) y la ayuda en -70; cuando el álbum pase a la posición "hoja", la ayuda se corre 10 a la derecha (-50).
+- La estación "hoja" (-10) es la que sigue a un tema: **Modo** si se viene a jugar, **Álbum de un paquete** si se viene al Álbum (ver 4.4).
+- El álbum deja de ser una estación propia a la izquierda del menú; la ayuda se corre 10 a la derecha (-50).
+- `FloorCubes.X_MIN` (-79) cubre todo; revisarlo en el test al mover estaciones.
 
 **Qué muestra cada nivel:**
 
@@ -292,13 +291,13 @@ Objetivo: que agregar o quitar una estación sea una línea, no doce.
 El cambio más visible y el más grande. Se probó con capturas de cada nivel (576×1280) y con la batería completa.
 
 - `scripts/catalog.gd` (nuevo, `class_name Catalog`): solo funciones sobre el catálogo y los grupos: `category()`, `entries()` (las materias y paquetes sueltos de una categoría), `group_packs()`, `packs_of()` y `stats()` (parejas, dominadas, por repasar y niveles de varios paquetes). Los topes de lista siguen en `Packs.MAX_LIST` y `Packs.MAX_THEMES` (de F7a).
-- `scripts/board.gd`: estación nueva `cats` (`cat_station`, otra instancia de `StationSubjects`) en x = -27, con una línea de `_add_station()`; `build_cats()`. La estación `subjects` pasa a ser el nivel 1 y `themes` el 2. Menú, álbum y ayuda se corren 6 a la izquierda (-37, -47 y -57; la ayuda volverá a -47 cuando F4 saque el álbum de su posición). `_view_mem` ya era por estación, así que cada lista recuerda su desplazamiento sin cambios.
-- `scripts/floor_cubes.gd`: `X_MIN` pasa de -60 a -66 para que la vista de la ayuda siga sobre el suelo (unos 350 cubos más).
+- `scripts/board.gd`: estación nueva `cats` (`cat_station`, otra instancia de `StationSubjects`) en x = -40, con una línea de `_add_station()`; `build_cats()`. La estación `subjects` pasa a ser el nivel 1 y `themes` el 2. Menú, álbum y ayuda se corren a la izquierda (-50, -60 y -70; la ayuda volverá a -50 cuando F4 saque el álbum de su posición). La fila quedó pareja, a 10 entre estaciones. `_view_mem` ya era por estación, así que cada lista recuerda su desplazamiento sin cambios.
+- `scripts/floor_cubes.gd`: `X_MIN` pasa de -60 a -79 para que la vista de la ayuda siga sobre el suelo (unos 800 cubos más).
 - `scripts/main.gd`: `_group_open` y `_top_cards()` se sustituyen por `_nav` (el camino: `[]`, `["cat:<id>"]` o `["cat:<id>", "grp:<id>"]`) y por `_level0_cards()`, `_category_cards()` y `_group_cards()`. `_go_subjects()` muestra el nivel actual y pone el texto del botón de volver ("Menú", "Categorías" o "Materias"); `_open_category()`, `_open_group()` (completa el camino con su categoría) y `_close_level()`; `_valid_nav()` corta una rama que ya no existe. `_on_subject()` entiende `cat:<id>`, `grp:<id>` y paquetes, y tras importar un paquete se abre la lista donde quedó.
 - Las tarjetas de categoría reutilizan `Cards.subject` (icono, nombre, "N materias", "Dominadas X de Y" y la barra de niveles): no hizo falta tocar `cards.gd`.
 - `scripts/dev_taller.gd`: el taller también abre la estación de categorías.
 - Pruebas: `test_groups`, `test_flow` y `test_review` actualizados a los tres niveles; `test_catalog` corregido para contar **materias** por categoría (antes contaba paquetes, y con 200 temas habría fallado sin motivo); **`tests/test_nav.gd` nuevo** (camino completo de ida y vuelta, caminos inválidos y un catálogo sintético de 219 temas).
-- Criterio cumplido: con 219 temas la lista más larga tiene 13 losetas (tope 15) y la de temas 7 (tope 12); se llega a los 219 temas navegando el árbol; el suelo se queda en 5 913 cubos y en su profundidad mínima con las listas más largas armadas (hoy, con el Álbum actual, son 9 589); en los extremos de las tres listas la vista cae sobre el suelo.
+- Criterio cumplido: con 219 temas la lista más larga tiene 13 losetas (tope 15) y la de temas 7 (tope 12); se llega a los 219 temas navegando el árbol; el suelo se queda en 6 741 cubos y en su profundidad mínima con las listas más largas armadas (hoy, con el Álbum actual, son 9 589); en los extremos de las tres listas la vista cae sobre el suelo.
 - Decisión del autor: las tres categorías son **losetas grandes** en el nivel 0 (no cabeceras con materias debajo).
 - Pendiente de este paso: probarlo en el móvil (sobre todo el vuelo largo menú → categorías) y decidir si "Para todos" y "Más" se quedan en el nivel 0; "Continuar" llega en F5.
 - Riesgo que se mantiene: es un toque más para llegar a una materia. No se dejó un interruptor para volver a la lista vieja: si en el móvil no convence, la marcha atrás es revertir el parche.

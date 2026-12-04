@@ -87,7 +87,7 @@ func _run() -> void:
 	check(hx < ax and ax < mx and mx < sx and sx < dx and dx < 0.0 and same_z and is_zero_approx(main.board.album_station.position.z) and is_zero_approx(main.board.help_station.position.z), "las estaciones están en fila en X: ayuda, álbum, menú, materias, modo y tablero")
 	var cx: float = main.board.cat_station.position.x
 	var tx: float = main.board.theme_station.position.x
-	check(mx < cx and cx < sx and sx < tx and tx < dx and is_equal_approx(sx - cx, 6.0) and is_equal_approx(tx - sx, 6.0) and is_equal_approx(dx - tx, 6.0) and is_zero_approx(main.board.cat_station.position.z), "categorías, materias, temas y modo avanzan hacia la derecha, de 6 en 6")
+	check(mx < cx and cx < sx and sx < tx and tx < dx and is_equal_approx(sx - cx, 10.0) and is_equal_approx(tx - sx, 10.0) and is_equal_approx(dx - tx, 10.0) and is_zero_approx(main.board.cat_station.position.z), "categorías, materias, temas y modo avanzan hacia la derecha, de 10 en 10")
 	var vps: Vector2 = main.get_viewport().get_visible_rect().size
 	var floor_ok: bool = true
 	for corner in [Vector2.ZERO, Vector2(vps.x, 0.0), Vector2(0.0, vps.y), vps]:

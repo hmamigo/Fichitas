@@ -18,16 +18,16 @@ static var FOV := 35.0
 # Las estaciones van en fila a lo largo de X: ayuda, álbum, menú, categorías, materias, temas, modo,
 # tablero (en el origen) y victoria. Categorías -> materias -> temas -> modo avanzan siempre hacia
 # la derecha (un nivel de la navegación por cada estación, ver `main._go_subjects`).
-# El tablero apaisado de PC puede medir ~11 de ancho (±5,5): la mesa del modo queda a −9 para no
-# tocarlo durante el vuelo, y de ahí hacia la izquierda las estaciones van de 10 en 10.
+# El tablero apaisado de PC puede medir ~11 de ancho (±5,5): la mesa del modo queda a −10 para no
+# tocarlo durante el vuelo, y de ahí hacia la izquierda todas las estaciones van de 10 en 10.
 const STATION_GAP := 10.0
-const MODE_X := -0.9 * STATION_GAP    # modo: a la izquierda del tablero
-const THEMES_X := -1.5 * STATION_GAP  # temas de una materia: a la izquierda del modo
-const SUBJ_X := -2.1 * STATION_GAP    # materias de una categoría: a la izquierda de los temas (mismos 6 que modo y temas)
-const CATS_X := -2.7 * STATION_GAP    # categorías: a la izquierda de las materias (otros 6)
-const MENU_X := -3.7 * STATION_GAP    # menú: a la izquierda de las categorías
-const ALBUM_X := -4.7 * STATION_GAP   # álbum: a la izquierda del menú
-const HELP_X := -5.7 * STATION_GAP    # cómo jugar: a la izquierda del álbum
+const MODE_X := -1 * STATION_GAP    # modo: a la izquierda del tablero
+const THEMES_X := -2 * STATION_GAP  # temas de una materia: a la izquierda del modo
+const SUBJ_X := -3 * STATION_GAP    # materias de una categoría: a la izquierda de los temas
+const CATS_X := -4 * STATION_GAP    # categorías: a la izquierda de las materias
+const MENU_X := -5 * STATION_GAP    # menú: a la izquierda de las categorías
+const ALBUM_X := -6 * STATION_GAP   # álbum: a la izquierda del menú
+const HELP_X := -7 * STATION_GAP    # cómo jugar: a la izquierda del álbum
 const WIN_X := STATION_GAP            # nivel completado: a la derecha del tablero
 const MENU_LOOK_Y := -0.2             # altura del punto de mira del menú
 const MENU_LOOK_DZ := -0.2            # z de partida; `center_menu` la ajusta al hueco 2D
