@@ -131,7 +131,7 @@ En desarrollo. Lo que viene:
 - Paquetes externos de fichas, con más pulido, y carga de imágenes del usuario.
 - **Nueva ayuda 3D** (`recipes/help`) y pantalla de **nivel completado** con mesas de fichas y botón de avance.
 
-Por ahora el juego no tiene materias premium, códigos de desbloqueo ni donaciones. Primero se termina el juego y se ve si gusta.
+Por ahora el juego no tiene materias premium, códigos de desbloqueo, publicidad ni donaciones dentro de la app. Primero se termina el juego y se ve si gusta; las propinas voluntarias, si las hay, serán por fuera de la app y después del lanzamiento.
 
 ## Licencia
 

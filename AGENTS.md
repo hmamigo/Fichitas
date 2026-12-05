@@ -129,8 +129,8 @@ Cada materia vive en `packs/<id>/pack.json`:
 
 ## Decisiones cerradas (no reintroducir sin que el autor lo pida)
 
-- **No** hay materias premium, códigos de desbloqueo ni donaciones/café. Primero se termina el juego.
-- **No** hay Play Billing ni servidor.
+- **No** hay materias premium, códigos de desbloqueo, Play Billing ni publicidad. Las propinas voluntarias externas están previstas para después del lanzamiento, fuera del flujo del jugador chico, sin contraprestación (no dan contenido, acceso ni beneficios) y no se implementan ahora. La app no tiene enlace de propinas hoy; si algún día se agrega, va en una sección "Para adultos" con *parental gate* y no cambia la jugabilidad.
+- **No** hay servidor.
 - **No** hay cronómetro, estrellas ni música.
 - **No** hay versión de escritorio.
 - El modo de juego **no** vuelve al menú principal: se elige en su propia estación antes de jugar.
