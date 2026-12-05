@@ -79,6 +79,7 @@ func _run() -> void:
 	var x0: float = b.cam_x
 	b._pan(Vector2(100, 0))
 	check(not is_equal_approx(b.cam_x, x0), "paneo")
+	b.zoom = 1.0   # el arranque ya trae el zoom de reposo: acá se prueba el factor puro
 	b._zoom_by(2.0)
 	check(is_equal_approx(b.zoom, 2.0), "zoom x2")
 	print("Modo asociación")

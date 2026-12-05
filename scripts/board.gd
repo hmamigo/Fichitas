@@ -13,8 +13,8 @@ const TITLE_PPU := 128  # píxeles por unidad del mundo al hornear la franja del
 # Ajustables en caliente desde el taller de desarrollo (`scenes/dev_taller.tscn`).
 static var TILT := 0.35     # inclinación de la cámara en radianes (0,3 ≈ 17°), igual en todas las estaciones
 static var FOV := 35.0
-# La distancia de la cámara es única para todas las estaciones (`CamView.VIEW_DIST`).
-# El tablero conserva su encuadre de juego (`fit`), que depende de las filas del nivel.
+# La distancia de la cámara es única para todas las estaciones y el tablero (`CamView.VIEW_DIST`).
+# `fit` es solo esa distancia en el tablero; `_pose()` la divide por el zoom.
 # Las estaciones van en fila a lo largo de X: ayuda, álbum, menú, categorías, materias, temas, modo,
 # tablero (en el origen) y victoria. Categorías -> materias -> temas -> modo avanzan siempre hacia
 # la derecha (un nivel de la navegación por cada estación, ver `main._go_subjects`).
@@ -59,9 +59,12 @@ const WARM_RANGE := 16.0
 # Chispas al emparejar (ajustables)
 const MOBILE_SCALE_3D := 0.75   # en móvil el 3D se dibuja a esta fracción de la resolución; la interfaz (2D) sigue nítida
 static var SHADOW_REACH := 20.0 #7.0      # hasta dónde llegan las sombras desde la mesa que mira la cámara: menos alcance, texeles más finos
-static var FIT_ROWS := 3.5          # filas de fichas que se ven a la vez al empezar una ronda (la cuarta asoma: invita a deslizar)
 static var PAN_PAD_Y := 0.12        # aire arriba y abajo al recorrer el tablero (fracción del alto visible)
 static var GLIDE_SECS := 0.45       # lo que tarda la cámara en volver a la primera fila al pasar de ronda
+static var GAME_VIEW_DIST := 11.0   # distancia de reposo del tablero: el vuelo llega a `CamView.VIEW_DIST` y después se acerca
+static var INTRO_SECS := 0.65       # lo que tarda el acercamiento al entrar al tablero
+const ZOOM_MIN := 0.5            # límites del zoom táctil (y del zoom de reposo del tablero)
+const ZOOM_MAX := 3.0
 const SPARK_AMOUNT := 26         # estrellas por ficha
 const SPARK_LIFE := 0.95         # segundos que viven
 const SPARK_SIZE := 0.28         # lado de cada estrella (incluye el halo)
@@ -133,6 +136,7 @@ var _rounds: Array = []       # parejas de cada ronda del nivel (Levels.round_si
 var _round: int = 0            # ronda en curso
 var _done_pairs: int = 0       # parejas de las rondas ya terminadas
 var _glide: Tween              # deslizamiento de la cámara hacia la ronda nueva
+var _intro: Tween              # acercamiento al entrar al tablero desde otra estación
 var ptrs: Dictionary = {}
 var press_tile: Tile = null
 var press_start: Vector2 = Vector2.ZERO
@@ -246,7 +250,8 @@ func _build_round(pop_delay: float, glide: bool = false) -> void:
 	zoom = 1.0
 	cam_x = 0.0
 	_layout()
-	var top: float = -_game_bounds(fit).y   # empieza por la primera fila, como las listas
+	var rest: float = _game_rest_zoom()
+	var top: float = -_game_bounds(fit / rest).y   # empieza por la primera fila, como las listas
 	cam_z = top
 	if glide:
 		# Entre rondas la cámara no salta: parte de donde estaba y se desliza a la primera fila
@@ -256,7 +261,14 @@ func _build_round(pop_delay: float, glide: bool = false) -> void:
 		_glide = create_tween().set_parallel(true)
 		_glide.tween_property(self, "cam_x", 0.0, GLIDE_SECS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		_glide.tween_property(self, "cam_z", top, GLIDE_SECS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		_glide.tween_property(self, "zoom", 1.0, GLIDE_SECS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_glide.tween_property(self, "zoom", rest, GLIDE_SECS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	elif _settled:
+		# Sin vuelo en curso (pruebas, o repetir nivel ya estando en el tablero): encuadre directo.
+		zoom = rest
+	else:
+		# Con un vuelo en curso la cámara llega lejos y `_arrive()` hace el acercamiento como efecto.
+		zoom = 1.0
+		cam_z = 0.0
 	# Cascada de entrada: con 12 fichas un paso fijo de 0,03 s es poco, pero se acota igual
 	var step: float = minf(0.03, 0.75 / float(maxi(tiles.size(), 1)))
 	for i in tiles.size():
@@ -285,6 +297,7 @@ func _next_round() -> void:
 
 func stop() -> void:
 	_stop_glide()
+	_stop_intro()
 	gen += 1
 	active = false
 	ptrs.clear()
@@ -673,8 +686,6 @@ func _layout() -> void:
 	var n: int = tiles.size()
 	if n == 0:
 		return
-	var vp: Vector2 = get_viewport().get_visible_rect().size
-	var a: float = vp.x / maxf(vp.y, 1.0)
 	cols = mini(2, n)   # como mucho 2 columnas: fichas grandes y desplazamiento solo vertical
 	rows = ceili(float(n) / float(cols))
 	for i in n:
@@ -685,10 +696,8 @@ func _layout() -> void:
 		tl.home = Vector3((float(col) - float(in_row - 1) * 0.5) * ST, MATCH_Y if tl.matched else REST_Y, (float(row) - float(rows - 1) * 0.5) * ST)
 		tl.node.position = tl.home
 	_build_board()
-	var tn: float = tan(deg_to_rad(FOV * 0.5))
-	var w: float = float(cols) * ST + 0.5
-	var h: float = minf(float(rows), FIT_ROWS) * ST + 0.5 + _title_extra()
-	fit = maxf((h + 0.3) / (2.0 * tn), (w + 0.3) / (a * 2.0 * tn)) * 1.12
+	# El tablero usa la misma distancia que las estaciones (`_pose()` la divide por el zoom).
+	fit = CamView.VIEW_DIST
 	# El degradado del suelo se ajusta a lo que ve la cámara en este nivel
 	if ground_mesh != null:
 		ground_mesh.size = Vector2.ONE * (fit * 0.92)
@@ -846,6 +855,7 @@ func forget_view(name: String) -> void:
 
 func fly_to_station(name: String, secs: float, start_at: float = 0.0) -> void:
 	_stop_glide()  # si venimos de cambiar de ronda, su deslizamiento no debe pelear con el vuelo
+	_stop_intro()
 	if _fly != null:
 		_fly.kill()
 	_remember_view()
@@ -898,6 +908,33 @@ func _arrive() -> void:
 	_apply_station_visibility()
 	if station != "game" and not tiles.is_empty():
 		stop()
+	elif station == "game" and active and zoom < _game_rest_zoom() - 0.01:
+		# El vuelo llega a la distancia de las estaciones; recién acá la cámara se acerca al tablero.
+		_zoom_to_rest()
+
+## Zoom del tablero en reposo: `VIEW_DIST` dividido por la distancia de juego (dentro del rango táctil).
+func _game_rest_zoom() -> float:
+	return clampf(CamView.VIEW_DIST / maxf(GAME_VIEW_DIST, 0.1), ZOOM_MIN, ZOOM_MAX)
+
+## Efecto de entrada al tablero: acerca la cámara hasta el encuadre de juego mientras arranca
+## por la primera fila. Mientras corre, la pantalla no responde (el gesto cortaría la animación).
+func _zoom_to_rest() -> void:
+	_stop_intro()
+	var rest: float = _game_rest_zoom()
+	var top: float = -_game_bounds(fit / rest).y
+	_settled = false
+	_intro = create_tween().set_parallel(true)
+	_intro.tween_property(self, "zoom", rest, INTRO_SECS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_intro.tween_property(self, "cam_x", 0.0, INTRO_SECS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_intro.tween_property(self, "cam_z", top, INTRO_SECS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_intro.finished.connect(func() -> void: _settled = true)
+
+## Corta el acercamiento de entrada (al salir del tablero) y devuelve el control de la pantalla.
+func _stop_intro() -> void:
+	if _intro != null and _intro.is_valid():
+		_intro.kill()
+		_settled = true
+	_intro = null
 
 ## Mantiene ambas mesas visibles durante el vuelo para que el cambio de estación
 ## se lea como un recorrido continuo, y oculta la inactiva al llegar.
@@ -919,7 +956,7 @@ func _pan(delta: Vector2) -> void:
 	cam_z -= delta.y * upp
 
 func _zoom_by(f: float) -> void:
-	zoom = clampf(zoom * f, 0.5, 3.0)
+	zoom = clampf(zoom * f, ZOOM_MIN, ZOOM_MAX)
 
 ## Huecos del suelo: una mesa por estación (menú, materias y tablero).
 ## Hasta dónde debe llegar el suelo: las listas largas (materias y álbum) crecen con cada paquete

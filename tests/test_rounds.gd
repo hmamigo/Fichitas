@@ -1,5 +1,5 @@
 extends SceneTree
-## Rondas, 2 columnas y desplazamiento vertical del tablero:
+## Rondas, 2 columnas y desplazamiento del tablero (con la distancia compartida, aparece al acercar):
 ## godot --headless --path . --script res://tests/test_rounds.gd
 
 var fails: int = 0
@@ -69,10 +69,12 @@ func _run() -> void:
 	b.start(_pairs(12))
 	await process_frame
 	var bd: Vector2 = b._pan_bounds(b.fit)
-	check(bd.x == 0.0, "con el ancho completo no hay desplazamiento horizontal")
-	check(bd.y > 0.0 and is_equal_approx(b.cam_z, -bd.y), "6 filas: hay recorrido vertical y empieza por arriba (%.2f)" % b.cam_z)
-	b.zoom = 3.0   # el viewport de pruebas es cuadrado: a 2× el ancho todavía cabe entero
-	check(b._pan_bounds(b.fit / b.zoom).x > 0.0, "con mucho zoom sí se puede mover a los lados")
+	check(bd.x == 0.0 and is_zero_approx(bd.y), "con la distancia única cabe la ronda entera a 1×: sin recorrido")
+	check(is_equal_approx(b.zoom, b._game_rest_zoom()), "al empezar, el tablero ya usa su zoom de reposo (%.2f)" % b.zoom)
+	check(is_equal_approx(b.cam_z, -b._game_bounds(b.fit / b.zoom).y), "y arranca por la primera fila (%.2f)" % b.cam_z)
+	b.zoom = 3.0
+	var bz: Vector2 = b._pan_bounds(b.fit / b.zoom)
+	check(bz.y > 0.0, "al acercar aparece recorrido vertical (%.2f)" % bz.y)
 	b.zoom = 1.0
 
 	print("Rondas")
@@ -110,13 +112,15 @@ func _run() -> void:
 	await process_frame
 	g.start(_pairs(14))
 	await process_frame
-	var bottom: float = g._game_bounds(g.fit).y
+	g.zoom = 3.0   # a 1× no hay recorrido: el deslizamiento se prueba acercado
+	var bottom: float = g._game_bounds(g.fit / g.zoom).y
 	g.cam_z = bottom
 	g._next_round()
-	var top: float = -g._game_bounds(g.fit).y
+	var top: float = -g._game_bounds(g.fit / g._game_rest_zoom()).y
 	check(g.cam_z > top + 0.3 and is_equal_approx(g.cam_z, bottom), "al pasar de ronda la cámara no salta: sigue donde estaba (%.2f)" % g.cam_z)
 	await create_timer(Board.GLIDE_SECS + 0.35).timeout
-	check(is_equal_approx(g.cam_z, top), "y llega a la primera fila de la ronda nueva (%.2f)" % g.cam_z)
+	check(is_equal_approx(g.cam_z, top) and is_equal_approx(g.zoom, g._game_rest_zoom()), "y llega a la primera fila y al zoom de reposo (%.2f)" % g.cam_z)
+	g.zoom = 3.0
 	g.cam_z = bottom
 	g._next_round()
 	g._down(1, Vector2(100, 100))
