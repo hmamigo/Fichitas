@@ -1184,6 +1184,7 @@ func _tap_assoc(t: Tile) -> void:
 		sel = t
 		_lift(t, 0.3)
 		_glow(t, Color("3b82f6"), 0.55)
+		TileLook.sheen(self, t.face_mat)
 		return
 	var a: Tile = sel
 	sel = null
@@ -1352,6 +1353,8 @@ func _check_win() -> void:
 
 func _flip(t: Tile, up: bool) -> void:
 	t.up = up
+	# El brillo va en la cara que queda a la vista al terminar el giro.
+	TileLook.sheen(self, t.face_mat if up else t.back_mat)
 	var tw := t.node.create_tween()
 	tw.tween_property(t.flip, "rotation:z", 0.0 if up else PI, 0.33).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	var hop := t.node.create_tween()

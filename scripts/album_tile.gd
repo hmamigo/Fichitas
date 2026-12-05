@@ -73,6 +73,9 @@ func pop_in(delay: float) -> void:
 
 ## Rebote al tocar: sube y vuelve a su altura.
 func press() -> void:
+	if mastered:
+		# Solo la cara propia: el dorso es un material compartido por todo el álbum.
+		TileLook.sheen(self, _face_mat)
 	if _tw != null:
 		_tw.kill()
 	_tw = create_tween()

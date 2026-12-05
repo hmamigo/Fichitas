@@ -98,6 +98,7 @@ godot --headless --path . --script res://tests/test_catalog.gd
 godot --headless --path . --script res://tests/test_floor.gd
 godot --headless --path . --script res://tests/test_ui_menu.gd
 godot --headless --path . --script res://tests/test_tuning.gd
+godot --headless --path . --script res://tests/compile_shaders.gd
 ```
 
 `tests/_shot.gd` genera capturas en `/tmp/opencode/` para revisar el aspecto; necesita pantalla y no forma parte de las pruebas.

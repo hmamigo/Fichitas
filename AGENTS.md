@@ -156,7 +156,7 @@ Fichitas/
 ├── scripts/           mundo 3D, interfaz, contenido, progreso y utilidades
 ├── tests/             pruebas sin ventana y capturas
 ├── packs/             paquetes oficiales: index.json + una carpeta por materia
-├── assets/            iconos (SVG de línea en icons/, PNG a color en emoji/), icono del juego (icon/), shaders del fondo y licencias de terceros
+├── assets/            iconos (SVG de línea en icons/, PNG a color en emoji/), icono del juego (icon/), shaders (fondo y efectos) y licencias de terceros
 ├── fonts/             Nunito y Baloo 2 (OFL), empaquetadas en el juego
 ├── addons/godot_ai/   plugin de editor y ayudante de depuración (MCP); no es jugabilidad
 ├── tools/             utilidades del autor (make_icon.py y render_icon.gd regeneran el icono del juego; probe_escala.gd mide cómo crecen las listas y el suelo)
@@ -184,7 +184,7 @@ Fichitas/
 | `station_help.gd` | Mesas de la ayuda: dos secciones (título e instrucciones) con cabecera plana y marco de color, cuatro pasos numerados y tres demos con pie (Memoria, Asociación y recorrido); no se toca nada. |
 | `album_tile.gd` | Ficha del álbum (boca arriba si la pareja está dominada). |
 | `plaque.gd` | Loseta genérica del mundo: cara horneada, pulsación y animación de entrada. |
-| `tile_look.gd` | Piezas visuales compartidas: metal dorado, dorso con emblema y mesas con marco. |
+| `tile_look.gd` | Piezas visuales compartidas: metal dorado, dorso con emblema, mesas con marco y el barrido de brillo (`sheen`) de fichas y losetas. |
 | `tile_mesh.gd` | Mallas procedurales: losa redondeada con bisel y caras planas. |
 | `pick3d.gd` | Toques sobre piezas planas: rayo desde la cámara contra el plano de la mesa. |
 | `face_tex.gd` | Hornea controles 2D a textura para usarlos como cara de una loseta. |
@@ -247,12 +247,13 @@ godot --headless --path . --script res://tests/test_catalog.gd
 godot --headless --path . --script res://tests/test_floor.gd
 godot --headless --path . --script res://tests/test_ui_menu.gd
 godot --headless --path . --script res://tests/test_tuning.gd
+godot --headless --path . --script res://tests/compile_shaders.gd
 ```
 
 | Prueba | Qué cubre |
 |---|---|
 | `run_tests` | Malla de ficha y carga de los paquetes oficiales (las cifras salen de `packs/index.json`). |
-| `test_game` | Reglas del tablero: parejas (por toque), victoria, chispas y nivel de 24 parejas (4 rondas de 6). |
+| `test_game` | Reglas del tablero: parejas (por toque), victoria, chispas, brillo al tocar (se enciende y se retira solo) y nivel de 24 parejas (4 rondas de 6). |
 | `test_groups` | Materias con temas: datos (`apply_groups`, `top_level`), apertura de una categoría y de una materia, vuelo a la mesa de temas (a la derecha de las materias) y de regreso, botón de volver en cada nivel, Atrás paso a paso y recuperación del desplazamiento. |
 | `test_nav` | Navegación por niveles: camino completo categorías → materias → temas → modo y de vuelta, caminos inválidos, y con un catálogo sintético de más de 200 temas: tope de losetas por lista, todos los temas alcanzables, suelo dentro de presupuesto y vista sobre el suelo en los extremos de cada lista. |
 | `test_rounds` | Reparto en rondas (`Levels.round_sizes`), 2 columnas, límites de desplazamiento vertical, paso entre rondas con el contador acumulado y `won` una sola vez. |
@@ -263,6 +264,7 @@ godot --headless --path . --script res://tests/test_tuning.gd
 | `test_floor` | Suelo de cubos: presupuesto de instancias, solo cubos medianos y grandes, relieve ya pegado a la mesa sin tocarla, cubos más profundos lejos, distancia vertical y plano lejano. En headless Godot no guarda las transformaciones del `MultiMesh`, así que la prueba lee los datos propios del suelo (`_cells`, `_heights`); el aspecto se revisa con capturas. |
 | `test_ui_menu` | Estado visible de sonido y vibración; sus etiquetas cambian al activarlos o desactivarlos. |
 | `test_tuning` | Perillas del taller: claves únicas, cada clave existe como `static var` en su script (así se puede buscar) y escribir un valor lo devuelve igual, sin recortes. |
+| `compile_shaders` | Compila todos los `.gdshader` de `assets/shaders/` con el compilador de headless; un `SHADER ERROR` en la salida delata sintaxis, built-ins o uniforms mal declarados. |
 
 - Al agregar un script con `class_name`, ejecutar una vez `godot --headless --path . --import` para actualizar la caché de clases (`.godot/global_script_class_cache.cfg`); si no, Godot falla con "Could not resolve external class member".
 - `tests/_shot.gd` guarda capturas en `/tmp/opencode/m_*.png` y necesita pantalla (`DISPLAY`), así que no corre en headless. No es una prueba.

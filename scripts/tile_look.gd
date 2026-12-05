@@ -5,6 +5,8 @@ extends RefCounted
 
 const GOLD := Color("e9b949")
 const FACE := 0.425   # semiancho de la cara de la ficha del tablero (para el bisel)
+const SHEEN_SHADER := preload("res://assets/shaders/tile_sheen.gdshader")
+const SHEEN_SECS := 0.34   # lo que tarda el brillo en cruzar la cara
 
 ## Aire entre dos mesas apiladas en una misma lista (Materias, Álbum). El marco sobresale
 ## 0,225 por lado, así que el hueco visible entre marcos es `TABLE_GAP` − 0,45.
@@ -55,6 +57,23 @@ static func face_material(tex: Texture2D, clearcoat: float = 0.6) -> StandardMat
 	m.emission_energy_multiplier = FACE_GLOW
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return m
+
+## Barrido de brillo sobre una cara (ficha o loseta). Se engancha como `next_pass`
+## y se retira al terminar: en reposo no queda una pasada transparente por ficha.
+## Si se vuelve a llamar antes de terminar, el brillo nuevo reemplaza al anterior.
+static func sheen(host: Node, mat: StandardMaterial3D, secs: float = SHEEN_SECS) -> void:
+	if host == null or mat == null or not host.is_inside_tree():
+		return
+	var fx := ShaderMaterial.new()
+	fx.shader = SHEEN_SHADER
+	fx.render_priority = 3   # por encima de las caras translúcidas de las fichas resueltas
+	mat.next_pass = fx
+	var tw := host.create_tween()
+	tw.tween_method(func(v: float) -> void: fx.set_shader_parameter("progress", v), 0.0, 1.0, secs) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(func() -> void:
+		if mat.next_pass == fx:
+			mat.next_pass = null)
 
 static func bezel_texture() -> ImageTexture:
 	if _bezel == null:
