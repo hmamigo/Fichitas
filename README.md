@@ -22,14 +22,14 @@ Los niveles son progresivos: cada uno suma más parejas. Al completar un nivel n
 3. Elegir **Memoria** o **Asociación** en el paso "¿Cómo quieres jugar?".
 4. Jugar el nivel. Al completarlo, **Siguiente nivel** conserva el modo elegido.
 
-El álbum de datos curiosos se abre como una loseta más del menú.
+El álbum de datos curiosos se abre como una loseta más del menú y se recorre igual que Materias (categorías → materias → temas); al llegar a un tema se ve la mesa de sus parejas.
 
 ### Detalles de uso
 
 - La franja del tablero lleva el avance de la partida: por ejemplo, "Nivel 2 · Memoria · 1 de 3".
 - Materias y Álbum recuerdan dónde estabas: al volver seguís con el mismo desplazamiento y zoom.
 - La primera vez que abrís una lista larga, un aviso explica cómo recorrerla y acercarla.
-- En el álbum, las dos fichas de una pareja van juntas; si tocás una que todavía no dominás, te dice en qué materia jugarla.
+- En el álbum, las dos fichas de una pareja van juntas; si tocás una que todavía no dominás, te dice en qué materia jugarla. Cada paquete tiene su propia mesa, así que el álbum no se alarga al crecer el catálogo.
 - Al ganar, la victoria muestra todas las parejas del nivel como en el álbum (boca arriba si están dominadas, boca abajo si no), con "Dominadas X de Y"; la mesa se recorre en vertical.
 
 ## Un solo mundo, varias estaciones
@@ -43,8 +43,8 @@ No hay pantallas 2D que se cambian. Todo ocurre sobre el mismo suelo de cubos de
 | **Modo** | Paso "¿Cómo quieres jugar?": dos losetas grandes, Memoria y Asociación. La partida empieza al tocar una. |
 | **Tablero** | La partida, con su título (materia, nivel y modo) y el avance ("1 de 3") sobre la mesa. La cámara baja hasta la posición de juego. |
 | **Nivel completado** | Mesa a la derecha del tablero, estilo álbum: cabecera, "Dominadas X de Y", todas las parejas del nivel y el botón de seguir; se recorre en vertical. |
-| **Álbum de datos curiosos** | Fichas iguales a las del juego, con cada pareja agrupada y la cámara moviéndose en vertical. |
-| **Cómo jugar** | Dos mesas a la izquierda del álbum: una con el título y otra con cuatro pasos numerados (elegir qué practicar, elegir el modo, recorrer la mesa y sumar niveles) en rótulos planos. El modo lleva dos demos animadas (Memoria y Asociación) y el recorrido una tercera de paneo y zoom, cada una con su pie de texto. |
+| **Álbum de datos curiosos** | Se llega por categoría, materia y tema; la última mesa tiene las fichas del paquete (iguales a las del juego, cada pareja agrupada) y la cámara se mueve en vertical. Comparte lugar con el paso de modo. |
+| **Cómo jugar** | Dos mesas a la izquierda del menú: una con el título y otra con cuatro pasos numerados (elegir qué practicar, elegir el modo, recorrer la mesa y sumar niveles) en rótulos planos. El modo lleva dos demos animadas (Memoria y Asociación) y el recorrido una tercera de paneo y zoom, cada una con su pie de texto. |
 
 La cámara no rota libremente: solo hace zoom y se desplaza. Todas las estaciones comparten una única distancia de cámara (`CamView.VIEW_DIST`, 20 por omisión y ajustable desde el taller); el tablero de juego conserva su encuadre según las filas del nivel.
 

@@ -15,9 +15,11 @@ static var TILT := 0.35     # inclinación de la cámara en radianes (0,3 ≈ 17
 static var FOV := 35.0
 # La distancia de la cámara es única para todas las estaciones y el tablero (`CamView.VIEW_DIST`).
 # `fit` es solo esa distancia en el tablero; `_pose()` la divide por el zoom.
-# Las estaciones van en fila a lo largo de X: ayuda, álbum, menú, categorías, materias, temas, modo,
+# Las estaciones van en fila a lo largo de X: ayuda, menú, categorías, materias, temas, modo (o álbum),
 # tablero (en el origen) y victoria. Categorías -> materias -> temas -> modo avanzan siempre hacia
-# la derecha (un nivel de la navegación por cada estación, ver `main._go_subjects`).
+# la derecha (un nivel de la navegación por cada estación, ver `main._go_subjects`). Tras un tema viene
+# la "hoja": el modo si se va a jugar, o la mesa de parejas del paquete (álbum) si se va a mirar. Las dos
+# comparten lugar y nunca se arman a la vez (`main._go_mode` y `main._open_album_pack` vacían la otra).
 # El tablero apaisado de PC puede medir ~11 de ancho (±5,5): la mesa del modo queda a −10 para no
 # tocarlo durante el vuelo, y de ahí hacia la izquierda todas las estaciones van de 10 en 10.
 const STATION_GAP := 10.0
@@ -26,8 +28,8 @@ const THEMES_X := -2 * STATION_GAP  # temas de una materia: a la izquierda del m
 const SUBJ_X := -3 * STATION_GAP    # materias de una categoría: a la izquierda de los temas
 const CATS_X := -4 * STATION_GAP    # categorías: a la izquierda de las materias
 const MENU_X := -5 * STATION_GAP    # menú: a la izquierda de las categorías
-const ALBUM_X := -6 * STATION_GAP   # álbum: a la izquierda del menú
-const HELP_X := -7 * STATION_GAP    # cómo jugar: a la izquierda del álbum
+const ALBUM_X := MODE_X             # álbum de un paquete: en el lugar del modo (la "hoja" de la navegación)
+const HELP_X := -6 * STATION_GAP    # cómo jugar: a la izquierda del menú
 const WIN_X := STATION_GAP            # nivel completado: a la derecha del tablero
 const MENU_LOOK_Y := -0.2             # altura del punto de mira del menú
 const MENU_LOOK_DZ := -0.2            # z de partida; `center_menu` la ajusta al hueco 2D
@@ -391,8 +393,8 @@ func build_mode(mode_now: String, title: Dictionary = {}) -> void:
 	mode_station.build(mode_now, title)
 	_refresh_floor()
 
-func build_album(data: Array) -> void:
-	album_station.build(data)
+func build_album(data: Array, with_category: bool = true) -> void:
+	album_station.build(data, with_category)
 	_refresh_floor()
 
 ## Ayuda "¿Cómo se juega?": rótulos planos y fichas de ejemplo animadas (`pairs`: dos parejas).

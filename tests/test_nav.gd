@@ -157,5 +157,36 @@ func _run() -> void:
 				on_floor = on_floor and g.x >= FloorCubes.X_MIN and g.x <= FloorCubes.X_MAX and g.z >= -b.floor_cubes.z_far and g.z <= b.floor_cubes.z_near
 	check(on_floor, "en los extremos de las tres listas la vista cae sobre el suelo")
 
+	print("Álbum jerárquico con el catálogo sintético")
+	main._album_mode = true
+	var alb0: Array = main._level0_cards()
+	check(_ids(alb0) == ["cat:peques", "cat:exploradores", "cat:nerds"], "el nivel 0 del álbum son solo las tres categorías %s" % str(_ids(alb0)))
+	var alb_worst: int = 0
+	for c2 in Packs.CATEGORIES:
+		alb_worst = maxi(alb_worst, _tiles(main._category_cards(str(c2["id"]))))
+	check(alb_worst <= Packs.MAX_LIST, "materias de una categoría en el álbum: como mucho %d losetas (tope %d)" % [alb_worst, Packs.MAX_LIST])
+	check(str(main._category_card(Packs.CATEGORIES[0], Catalog.entries(main.packs, main.groups, "peques"))["sub2"]).begins_with("Dominadas 0 de"), "las tarjetas del álbum muestran lo dominado")
+	# La mesa de un paquete, el más largo que admite el importador (60 parejas)
+	var tex := ImageTexture.create_from_image(Image.create(8, 8, false, Image.FORMAT_RGBA8))
+	var prs: Array = []
+	for i in PackImport.MAX_PAIRS:
+		prs.append({"id": "largo:%d" % i, "a": tex, "b": tex, "fact": "", "stage": i % 3})
+	b.build_album([{"id": "largo", "name": "Tema largo", "icon": "book", "color": Color("ffd966"),
+		"category": "exploradores", "locked": false, "pairs": prs}], false)
+	check(b.album_station.tiles.size() == PackImport.MAX_PAIRS * 2, "la mesa de un paquete de 60 parejas tiene %d fichas (tope 120)" % b.album_station.tiles.size())
+	var alb_cubes: int = b.floor_cubes.instance_count()
+	check(alb_cubes <= FLOOR_BUDGET, "suelo con el álbum del paquete más largo armado: %d cubos (tope %d)" % [alb_cubes, FLOOR_BUDGET])
+	b.fly_to_station("album", 0.0)
+	var alb_ok: bool = true
+	for zsign in [-1.0, 1.0]:
+		b.cam_z = zsign * b.album_station.pan_bounds(b.album_station.fit_distance()).y
+		b._update_cam()
+		var vp2: Vector2 = main.get_viewport().get_visible_rect().size
+		for corner in [Vector2.ZERO, Vector2(vp2.x, 0.0), Vector2(0.0, vp2.y), vp2]:
+			var g2: Vector3 = b._ground_point(corner)
+			alb_ok = alb_ok and g2.x >= FloorCubes.X_MIN and g2.x <= FloorCubes.X_MAX and g2.z >= -b.floor_cubes.z_far and g2.z <= b.floor_cubes.z_near
+	check(alb_ok, "en los extremos de la mesa de 60 parejas la vista cae sobre el suelo")
+	main._album_mode = false
+
 	print("Resultado: " + ("TODO OK" if fails == 0 else "%d FALLAS" % fails))
 	quit(1 if fails > 0 else 0)
