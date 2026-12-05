@@ -34,6 +34,7 @@ var _pack_dialog: FileDialog
 var _pending_pairs: Array = []
 var _pending_label: String = ""
 var _album_pairs: Array = []       # parejas hidratadas que muestra el álbum (para soltarlas)
+var _album_mode: bool = false      # la navegación de materias es la del álbum (el mismo árbol, otra hoja)
 var _mode_from: int = S.SUBJECTS   # estación a la que vuelve "Atrás" desde el modo
 
 func _ready() -> void:
@@ -91,6 +92,8 @@ func _on_subject(id: String) -> void:
 		_open_category(id.substr(4))
 	elif id.begins_with("grp:"):
 		_open_group(id.substr(4))
+	elif _album_mode:
+		_open_album_pack(id)   # en el álbum, un paquete abre su mesa de parejas en vez de jugarse
 	else:
 		_play(id)
 
@@ -118,6 +121,9 @@ func _go_menu() -> void:
 	_center_menu()
 	board.fly_to_station("menu", 0.9 if board.station != "menu" else 0.0)
 	_nav.clear()   # salir al menú vuelve la navegación de materias al nivel 0
+	_album_mode = false
+	if not _album_pairs.is_empty():
+		_release_album_later()
 	_center_menu_later()  # el primer layout del arranque puede llegar un frame tarde
 
 ## La mesa 3D del menú se encuadra en el hueco que dejan la cabecera y los ajustes 2D.
@@ -228,6 +234,8 @@ func _close_level() -> void:
 
 ## Nivel 0: los recorridos ("Para todos"), las categorías como losetas grandes y "Más".
 func _level0_cards() -> Array:
+	if _album_mode:
+		return _album_level0_cards()
 	var cards: Array = []
 	var due: Array = Levels.due_pairs(packs)
 	var due_txt: String = ("%d por repasar" % due.size()) if not due.is_empty() else ""
@@ -258,6 +266,20 @@ func _level0_cards() -> Array:
 				"info": "«%s» llegará pronto." % n})
 	return cards
 
+## Nivel 0 del álbum: solo las categorías, con lo dominado de cada una. El total de la colección va
+## en el subtítulo del rótulo (plano: no se toca).
+func _album_level0_cards() -> Array:
+	var open: Array = packs.filter(func(p: Dictionary) -> bool: return Levels.is_open(p))
+	var st: Dictionary = Catalog.stats(open)
+	var cards: Array = [{"id": "hdr:album", "header": true, "name": "Álbum",
+		"sub": "Dominadas %d de %d parejas" % [int(st["dom"]), int(st["pairs"])],
+		"icon": "cuaderno", "color": "c9b8ff", "ink": "4b3a9a", "frame": "7656d8"}]
+	for c in Packs.CATEGORIES:
+		var ents: Array = Catalog.entries(packs, groups, str(c["id"]))
+		if not ents.is_empty():
+			cards.append(_category_card(c, ents))
+	return cards
+
 ## Nivel 1: la cabecera de la categoría y una tarjeta por materia (con temas) o paquete suelto.
 func _category_cards(cat: String) -> Array:
 	var cards: Array = [_category_header(cat)]
@@ -278,6 +300,12 @@ func _group_cards(g: Dictionary) -> Array:
 		cards.append(_pack_card(p))
 	return cards
 
+## Barra de una tarjeta: los niveles hechos al jugar, o las parejas dominadas en el álbum.
+func _frac(st: Dictionary) -> float:
+	if _album_mode:
+		return float(st["dom"]) / float(maxi(int(st["pairs"]), 1))
+	return float(st["done_lv"]) / float(maxi(int(st["all_lv"]), 1))
+
 func _themes_text(n: int) -> String:
 	return "1 tema" if n == 1 else "%d temas" % n
 
@@ -297,8 +325,8 @@ func _category_card(c: Dictionary, ents: Array) -> Dictionary:
 	var locked: bool = int(st["open_n"]) == 0
 	return {"id": "cat:" + str(c["id"]), "name": c["name"], "icon": c["icon"], "sub": _subjects_text(ents.size()),
 		"sub2": "" if locked else "Dominadas %d de %d" % [int(st["dom"]), int(st["pairs"])],
-		"sub3": ("%d por repasar" % int(st["due"])) if int(st["due"]) > 0 else "",
-		"frac": float(st["done_lv"]) / float(maxi(int(st["all_lv"]), 1)),
+		"sub3": "" if _album_mode else (("%d por repasar" % int(st["due"])) if int(st["due"]) > 0 else ""),
+		"frac": _frac(st),
 		"color": Color(str(c["color"])), "locked": locked,
 		"info": "«%s» todavía no está disponible." % c["name"] if locked else ""}
 
@@ -308,8 +336,8 @@ func _group_card(g: Dictionary, kids: Array) -> Dictionary:
 	var locked: bool = int(st["open_n"]) == 0
 	return {"id": "grp:" + str(g["id"]), "name": g["name"], "icon": g["icon"], "sub": _themes_text(kids.size()),
 		"sub2": "" if locked else "Dominadas %d de %d" % [int(st["dom"]), int(st["pairs"])],
-		"sub3": ("%d por repasar" % int(st["due"])) if int(st["due"]) > 0 else "",
-		"frac": float(st["done_lv"]) / float(maxi(int(st["all_lv"]), 1)),
+		"sub3": "" if _album_mode else (("%d por repasar" % int(st["due"])) if int(st["due"]) > 0 else ""),
+		"frac": _frac(st),
 		"color": Color(str(g["color"])) if str(g["color"]) != "" else UiTheme.pack_color(str(kids[0]["id"])),
 		"locked": locked, "info": "«%s» todavía no está disponible." % g["name"] if locked else ""}
 
@@ -325,10 +353,10 @@ func _pack_card(p: Dictionary) -> Dictionary:
 	var pdue: int = 0 if locked else Levels.due_count(p)
 	return {
 		"id": p["id"], "name": p["name"], "icon": UiTheme.pack_icon(p["id"]),
-		"sub": "No disponible" if locked else ("Completada" if v > steps.size() else "Nivel %d de %d" % [v, steps.size()]),
+		"sub": "No disponible" if locked else ("%d parejas" % (p["pairs"] as Array).size() if _album_mode else ("Completada" if v > steps.size() else "Nivel %d de %d" % [v, steps.size()])),
 		"sub2": "" if locked else "Dominadas %d de %d" % [dom, (p["pairs"] as Array).size()],
-		"sub3": ("%d por repasar" % pdue) if pdue > 0 else ("Paquete propio" if bool(p.get("external", false)) else ""),
-		"frac": 1.0 if v > steps.size() else float(v - 1) / float(maxi(steps.size(), 1)),
+		"sub3": ("%d por repasar" % pdue) if (pdue > 0 and not _album_mode) else ("Paquete propio" if bool(p.get("external", false)) else ""),
+		"frac": (float(dom) / float(maxi((p["pairs"] as Array).size(), 1))) if _album_mode else (1.0 if v > steps.size() else float(v - 1) / float(maxi(steps.size(), 1))),
 		"color": UiTheme.pack_color(p["id"]), "locked": locked,
 		"info": "«%s» todavía no está disponible." % p["name"] if locked else ""}
 
@@ -347,30 +375,42 @@ func _help_pairs() -> Array:
 		p = packs[0]
 	return Packs.hydrate((p["pairs"] as Array).slice(0, 2)) if not p.is_empty() else []
 
-## Álbum: mesa 3D con todas las parejas de cada materia; las dominadas, boca arriba.
-## Las texturas se cargan acá, solo de las materias abiertas, y se sueltan al volver a armarlo.
+## Álbum: se navega el mismo árbol que en Materias (categorías → materias → temas) y la "hoja" es la
+## mesa de parejas de un paquete, con las dominadas boca arriba. Así la mesa nunca tiene más de las
+## parejas de un paquete (60 como máximo) y el suelo de cubos no crece con el catálogo.
 func _go_album() -> void:
+	_album_mode = true
+	_nav.clear()
+	_go_subjects()
+
+## La mesa de parejas de un paquete. Sus texturas se cargan acá y se sueltan al salir.
+func _open_album_pack(id: String) -> void:
+	var p: Dictionary = _pack(id)
+	if p.is_empty() or not Levels.is_open(p):
+		return
 	state = S.ALBUM
 	Packs.release(_album_pairs)
-	_album_pairs = []
-	board.album_station.clear()   # suelta las fichas (y texturas) del álbum anterior
-	var data: Array = []
-	for p in packs:
-		var locked: bool = not Levels.is_open(p)
-		var pairs: Array = []
-		if not locked:
-			var shown: Array = Packs.hydrate(p["pairs"])
-			_album_pairs.append_array(shown)
-			for pr in shown:
-				pairs.append({"id": pr["id"], "a": pr["a"], "b": pr["b"], "fact": str(pr.get("fact", "")),
-					"stage": Progress.pair_stage(pr["id"])})
-		data.append({"id": p["id"], "name": p["name"], "icon": UiTheme.pack_icon(p["id"]),
-			"color": UiTheme.pack_color(p["id"]), "category": str(p.get("category", Packs.DEFAULT_CATEGORY)),
-			"locked": locked, "pairs": pairs})
-	board.build_album(data)
+	_album_pairs = Packs.hydrate(p["pairs"])
+	var pairs: Array = []
+	for pr in _album_pairs:
+		pairs.append({"id": pr["id"], "a": pr["a"], "b": pr["b"], "fact": str(pr.get("fact", "")),
+			"stage": Progress.pair_stage(pr["id"])})
+	board.album_station.clear()   # suelta las fichas (y texturas) del paquete anterior
+	board.mode_station.clear()    # el modo y el álbum comparten lugar: no deben verse a la vez en el vuelo
+	board.forget_view("album")    # cada paquete empieza por arriba, no donde se dejó el anterior
+	board.build_album([{"id": p["id"], "name": p["name"], "icon": UiTheme.pack_icon(p["id"]),
+		"color": UiTheme.pack_color(p["id"]), "category": str(p.get("category", Packs.DEFAULT_CATEGORY)),
+		"locked": false, "pairs": pairs}], false)   # sin cabecera de categoría: es un solo paquete
 	board.fly_to_station("album", 0.9 if board.station != "album" else 0.0)
 	ui.show_album()
+	ui.set_album_back(["Categorías", "Materias", "Temas"][clampi(_nav.size(), 0, 2)])   # la lista a la que vuelve
 	_show_pan_hint()
+
+## Atrás desde la mesa de un paquete: vuelve a la lista de la que venía, a la izquierda.
+func _close_album_pack() -> void:
+	state = S.SUBJECTS
+	_go_subjects()
+	_release_album_later()
 
 ## La primera vez que se abre una lista larga: cómo se recorre (se recuerda en el guardado).
 func _show_pan_hint() -> void:
@@ -489,6 +529,9 @@ func _pending_detail() -> String:
 func _go_mode(origin: int) -> void:
 	_mode_from = origin
 	state = S.MODE
+	Packs.release(_album_pairs)   # el álbum comparte lugar con el modo: se vacía antes de armarlo
+	_album_pairs = []
+	board.album_station.clear()
 	ui.show_mode()
 	board.build_mode(str(Progress.data["mode"]), _title_data("¿Cómo quieres jugar?", _pending_detail()))
 	board.fly_to_station("mode", 0.9 if board.station != "mode" else 0.0)
@@ -623,8 +666,7 @@ func _on_back() -> void:
 			_go_menu()
 		S.ALBUM:
 			if not ui.close_fact():
-				_go_menu()
-				_release_album_later()
+				_close_album_pack()
 
 ## Suelta las texturas del álbum recién al terminar el vuelo de salida: si se vaciara en el
 ## acto, la mesa desaparecería mientras la cámara todavía la está dejando atrás.

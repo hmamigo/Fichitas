@@ -84,7 +84,7 @@ func _run() -> void:
 	var same_z: bool = is_zero_approx(main.board.menu_station.position.z) and is_zero_approx(main.board.subject_station.position.z) and is_zero_approx(main.board.mode_station.position.z)
 	var ax: float = main.board.album_station.position.x
 	var hx: float = main.board.help_station.position.x
-	check(hx < ax and ax < mx and mx < sx and sx < dx and dx < 0.0 and same_z and is_zero_approx(main.board.album_station.position.z) and is_zero_approx(main.board.help_station.position.z), "las estaciones están en fila en X: ayuda, álbum, menú, materias, modo y tablero")
+	check(hx < mx and mx < sx and sx < dx and dx < 0.0 and same_z and is_equal_approx(ax, dx) and is_zero_approx(main.board.album_station.position.z) and is_zero_approx(main.board.help_station.position.z), "las estaciones están en fila en X: ayuda, menú, materias, modo (con el álbum en su lugar) y tablero")
 	var cx: float = main.board.cat_station.position.x
 	var tx: float = main.board.theme_station.position.x
 	check(mx < cx and cx < sx and sx < tx and tx < dx and is_equal_approx(sx - cx, 10.0) and is_equal_approx(tx - sx, 10.0) and is_equal_approx(dx - tx, 10.0) and is_zero_approx(main.board.cat_station.position.z), "categorías, materias, temas y modo avanzan hacia la derecha, de 10 en 10")
@@ -165,12 +165,22 @@ func _run() -> void:
 		main.board.cam_z = zsign * main.board.cat_station.pan_bounds(main.board.cat_station.fit_distance()).y
 		await create_timer(0.5).timeout
 		check(_view_on_floor(main), "categorías: la vista cae sobre el suelo en el extremo %s" % ("superior" if zsign < 0.0 else "inferior"))
+	# El álbum de un paquete: el más largo de todos
+	var big_id: String = ""
+	var big_n: int = 0
+	for pk in main.packs:
+		if (pk["pairs"] as Array).size() > big_n:
+			big_n = (pk["pairs"] as Array).size()
+			big_id = str(pk["id"])
 	main._go_album()
+	await create_timer(1.3).timeout
+	main._open_album_pack(big_id)
 	await create_timer(1.5).timeout
 	for zsign2 in [-1.0, 1.0]:
 		main.board.cam_z = zsign2 * main.board.album_station.pan_bounds(main.board.album_station.fit_distance()).y
 		await create_timer(0.5).timeout
-		check(_view_on_floor(main), "álbum: la vista cae sobre el suelo en el extremo %s" % ("superior" if zsign2 < 0.0 else "inferior"))
+		check(_view_on_floor(main), "álbum de un paquete: la vista cae sobre el suelo en el extremo %s" % ("superior" if zsign2 < 0.0 else "inferior"))
+	main._go_menu()   # el álbum se termina volviendo al menú (así se reinicia su navegación)
 	# El toque se hace con la cámara en la mesa de victoria: desde el álbum el botón
 	# queda muy fuera de cuadro, el rayo sale casi paralelo al plano y no lo alcanza.
 	main.board.fly_to_station("win", 0.0)
@@ -289,34 +299,48 @@ func _run() -> void:
 	var p0: Dictionary = main.packs[0]
 	var p0_pairs: Array = p0["pairs"]
 	(Progress.data["mp"] as Dictionary)[str(p0_pairs[0]["id"])] = 3
+	print("Álbum")
 	main._go_album()
-	var total_pairs: int = 0
-	for pk in main.packs:
-		if Levels.is_open(pk):
-			total_pairs += (pk["pairs"] as Array).size()
+	await create_timer(1.3).timeout
+	var acat: Array = main.board.cat_station.tiles.map(func(t: Plaque) -> String: return t.key)
+	check(main.state == main.S.SUBJECTS and main._album_mode and main.board.station == "cats" and acat == ["cat:peques", "cat:exploradores", "cat:nerds"], "el álbum abre el nivel 0 con las tres categorías %s" % str(acat))
+	check(main.ui.subjects_back_label.text == "Menú", "en el nivel 0 del álbum el botón dice Menú")
+	main._on_subject("cat:peques")
+	await create_timer(1.2).timeout
+	check(main.board.station == "subjects" and main._nav == ["cat:peques"], "una categoría del álbum abre sus materias")
+	# Un paquete suelto de la categoría abre su mesa de parejas (no el paso de modo)
+	var loose_id: String = main.board.subject_station.tiles.map(func(t: Plaque) -> String: return t.key).filter(func(k: String) -> bool: return not k.begins_with("grp:"))[0]
+	main._on_subject(loose_id)
+	await create_timer(1.4).timeout
+	var pk_pairs: int = (main._pack(loose_id)["pairs"] as Array).size()
 	var album_tiles: Array = main.board.album_station.tiles
+	check(main.state == main.S.ALBUM and main.board.station == "album" and not main.ui.mode_screen.visible, "un paquete del álbum abre su mesa de parejas, sin pasar por el modo")
+	check(album_tiles.size() == pk_pairs * 2, "la mesa tiene solo las dos fichas de cada pareja de ese paquete (%d)" % album_tiles.size())
+	check(main.ui.album_back_label.text == "Materias", "el botón de volver del álbum dice a qué lista vuelve")
+	check(main.board.mode_station.tiles.is_empty(), "el modo no está armado: comparte lugar con el álbum")
+	check(is_equal_approx(main.board.album_station.position.x, main.board.mode_station.position.x), "la mesa del álbum queda en el lugar del modo")
 	var up_tiles: Array = album_tiles.filter(func(t: AlbumTile) -> bool: return t.mastered)
-	check(main.state == main.S.ALBUM and main.board.station == "album", "el álbum se abre como estación")
-	check(album_tiles.size() == total_pairs * 2, "el álbum tiene las dos fichas de cada pareja de las materias abiertas")
-	check(up_tiles.size() >= 2 and up_tiles.size() < album_tiles.size(), "solo las parejas dominadas están boca arriba")
-	var vb: Vector2 = main.board.album_station.pan_bounds(main.board.album_station.fit_distance())
-	check(vb.y > 0.0, "el álbum es más alto que la pantalla: se recorre con la cámara en vertical")
-	var cats: int = 0
-	for c in Packs.CATEGORIES:
-		for pk in main.packs:
-			if str(pk.get("category", "")) == str(c["id"]):
-				cats += 1
-				break
-	check(main.board.album_station._tables.size() == cats + 1,
-		"el álbum tiene una mesa por categoría y otra para el título (%d categorías)" % cats)
-	check(main.board.album_station._heads.size() == 1 + cats + main.packs.size(),
-		"cada categoría y cada materia tienen su rótulo plano")
-	main._on_album_open((up_tiles[0] as AlbumTile).pair)
-	check(main.ui.fact.visible, "una pareja dominada abre su dato curioso")
+	check(up_tiles.size() < album_tiles.size(), "solo las parejas dominadas están boca arriba")
+	var cats: int = main.board.album_station._tables.size() - 1
+	check(cats == 1 and main.board.album_station._heads.size() == 2, "la mesa lleva el título y la cabecera del paquete (sin la de la categoría)")
+	var fact_pair: Dictionary = (album_tiles[0] as AlbumTile).pair
+	main._on_album_open(fact_pair)
+	check(main.ui.fact.visible, "una pareja abre su dato curioso")
 	main._on_back()
 	check(main.state == main.S.ALBUM and not main.ui.fact.visible, "Atrás cierra primero el dato curioso")
 	main._on_back()
-	check(main.state == main.S.MENU and main.board.station == "menu", "Atrás desde el álbum vuelve al menú")
+	await create_timer(1.3).timeout
+	check(main.state == main.S.SUBJECTS and main.board.station == "subjects" and main._album_mode, "Atrás desde la mesa vuelve a las materias del álbum")
+	await create_timer(0.5).timeout
+	check(main.board.album_station.tiles.is_empty() and main._album_pairs.is_empty(), "al salir se sueltan las fichas y las texturas del álbum")
+	main._on_back()
+	await create_timer(1.2).timeout
+	main._on_back()
+	await create_timer(1.0).timeout
+	check(main.state == main.S.MENU and main.board.station == "menu" and not main._album_mode, "Atrás hasta el menú termina el álbum")
+	main._go_subjects()
+	await create_timer(1.2).timeout
+	check(not main._album_mode and main.board.cat_station.tiles.size() == 7, "Materias vuelve a ser la lista de jugar")
 	print("Resultado: %s" % ("TODO OK" if fails == 0 else "%d fallos" % fails))
 	quit(0 if fails == 0 else 1)
 

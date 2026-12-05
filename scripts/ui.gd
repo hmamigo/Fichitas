@@ -17,6 +17,7 @@ var subjects: Control
 var mode_screen: Control
 var toast_label: Label
 var subjects_back_label: Label   # texto del botón de volver de la lista de materias
+var album_back_label: Label      # texto del botón de volver del álbum de un paquete
 var toast_panel: Control
 var album: Control
 var fact: Control
@@ -662,7 +663,10 @@ func _build_album() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 20)
 	v.add_child(head)
-	head.add_child(_back_tile("Menú", []))
+	var back_tile: Control = _back_tile("Materias", [])
+	head.add_child(back_tile)
+	for l in back_tile.find_children("*", "Label", true, false):
+		album_back_label = l as Label
 	# La capa no debe tragarse los toques: las fichas viven en la escena 3D
 	_pass_through(album)
 
@@ -802,6 +806,11 @@ func show_subjects() -> void:
 func show_mode() -> void:
 	hide_all()
 	mode_screen.visible = true
+
+## Texto del botón de volver del álbum: la lista a la que regresa ("Materias" o "Temas").
+func set_album_back(text: String) -> void:
+	if album_back_label != null:
+		album_back_label.text = text
 
 func show_album() -> void:
 	hide_all()

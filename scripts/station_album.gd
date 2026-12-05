@@ -28,10 +28,14 @@ var _heads: Array = []           # FlatLabel (planos: no se tocan)
 var _tables: Array = []          # mesas: la del título y una por categoría
 var _height: float = 0.0         # alto total de las mesas (sin marco)
 var _shared: Dictionary = {}
+var _with_cat_head: bool = true   # si cada mesa de categoría lleva su cabecera
 
 ## `data`: Array de {id, name, icon, color, category, locked, pairs: [{id, a, b, fact, stage}]}.
-func build(data: Array) -> void:
+## `with_category`: con cabecera de categoría sobre sus materias (varias materias en una mesa) o sin ella
+## (la vista de un solo paquete del álbum jerárquico).
+func build(data: Array, with_category: bool = true) -> void:
 	clear()
+	_with_cat_head = with_category
 	if data.is_empty():
 		return
 	_shared = AlbumTile.shared()
@@ -80,26 +84,29 @@ func build(data: Array) -> void:
 		tb.position.z = z + (th + 0.5) * 0.5
 		_tables.append(tb)
 		var cz: float = z + 0.25
-		# Cabecera de la categoría: lo dominado de todas sus materias
-		var dom: int = 0
-		var all: int = 0
-		for d in subs:
-			for q in ((d as Dictionary)["pairs"] as Array):
-				all += 1
-				if int((q as Dictionary)["stage"]) == 2:
-					dom += 1
-		var ch := FlatLabel.new()
-		ch.setup(Vector2(w, CAT_HEAD_H))
-		ch.position.z = cz + CAT_HEAD_H * 0.5
-		add_child(ch)
-		ch.bake(Cards.label({"name": c["name"], "sub": "Dominadas %d de %d" % [dom, all],
-			"icon": c["icon"], "color": Color(str(c["color"])), "ink": Color(str(c["ink"])),
-			"frac": -1.0 if all == 0 else float(dom) / float(all)}, fw, fh_cat), fw, fh_cat)
-		ch.pop_in(minf(0.02 * float(order), 0.8))
-		views.append_array(ch.views())
-		_heads.append(ch)
-		order += 1
-		cz += CAT_HEAD_H + SEC_GAP
+		# Cabecera de la categoría: lo dominado de todas sus materias (la vista de un solo paquete
+		# no la lleva: sumaría solo ese paquete y repetiría la cifra de su propia cabecera)
+		if _with_cat_head:
+			# Cabecera de la categoría: lo dominado de todas sus materias
+			var dom: int = 0
+			var all: int = 0
+			for d in subs:
+				for q in ((d as Dictionary)["pairs"] as Array):
+					all += 1
+					if int((q as Dictionary)["stage"]) == 2:
+						dom += 1
+			var ch := FlatLabel.new()
+			ch.setup(Vector2(w, CAT_HEAD_H))
+			ch.position.z = cz + CAT_HEAD_H * 0.5
+			add_child(ch)
+			ch.bake(Cards.label({"name": c["name"], "sub": "Dominadas %d de %d" % [dom, all],
+				"icon": c["icon"], "color": Color(str(c["color"])), "ink": Color(str(c["ink"])),
+				"frac": -1.0 if all == 0 else float(dom) / float(all)}, fw, fh_cat), fw, fh_cat)
+			ch.pop_in(minf(0.02 * float(order), 0.8))
+			views.append_array(ch.views())
+			_heads.append(ch)
+			order += 1
+			cz += CAT_HEAD_H + SEC_GAP
 		for s in subs.size():
 			var d: Dictionary = subs[s]
 			var pairs: Array = d["pairs"]
@@ -152,7 +159,7 @@ func build(data: Array) -> void:
 
 ## Alto de la mesa de una categoría: su cabecera y una sección por materia.
 func _cat_height(subs: Array) -> float:
-	var h: float = CAT_HEAD_H + SEC_GAP
+	var h: float = (CAT_HEAD_H + SEC_GAP) if _with_cat_head else 0.0
 	for d in subs:
 		var rows: int = ceili(float(((d as Dictionary)["pairs"] as Array).size() * 2) / float(COLS))
 		h += HEAD_H + SEC_GAP

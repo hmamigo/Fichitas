@@ -1,6 +1,6 @@
 # Plan de escalabilidad: de 19 a unos 200 temas
 
-Estado: **propuesta aprobada en conversación (30 de noviembre de 2026)**. Objetivo declarado por el autor: unos **200 temas** en uno o dos años. Nada de lo descrito aquí está implementado todavía, salvo la sonda de medición (`tools/probe_escala.gd`), el test de contenido (F7a, `tests/test_catalog.gd`) el catálogo liviano con carga perezosa (F1) el registro de estaciones de `Board` (F2) y la navegación por niveles (F3).
+Estado: **propuesta aprobada en conversación (30 de noviembre de 2026)**. Objetivo declarado por el autor: unos **200 temas** en uno o dos años. Nada de lo descrito aquí está implementado todavía, salvo la sonda de medición (`tools/probe_escala.gd`), el test de contenido (F7a, `tests/test_catalog.gd`) el catálogo liviano con carga perezosa (F1) el registro de estaciones de `Board` (F2) la navegación por niveles (F3) y el Álbum jerárquico (F4).
 
 Este documento sirve para retomar el trabajo en cualquier momento: explica por qué hay que reestructurar (con mediciones), cómo debe quedar el proyecto, en qué orden hacerlo, qué archivos se tocan en cada paso y cómo saber que cada paso salió bien. Las cifras marcadas como *estimación* o *propuesta* son juicio de diseño, no mediciones.
 
@@ -9,7 +9,7 @@ Este documento sirve para retomar el trabajo en cualquier momento: explica por q
 - **Problema:** hoy cada pantalla de lista (Materias, Álbum) es una mesa larga que muestra todo a la vez, y todas las texturas se cargan al arrancar. Con 10 veces más contenido, el Álbum tendría 3 680 fichas 3D y el suelo de cubos pasaría de 9 600 a 73 000 instancias. En un móvil modesto eso no corre.
 - **Solución en una frase:** *toda lista tiene un tamaño acotado* (navegación Categoría → Materia → Tema, y el Álbum con la misma jerarquía) y *solo se carga lo que se va a usar* (catálogo liviano + texturas bajo demanda).
 - **Riesgo aparte, y grande:** el **tamaño de la app**. Con el formato de textura actual cada pareja pesa unos 0,35 MB; 200 temas serían unos 680 MB, muy por encima del límite de 200 MB del módulo base de Google Play. Hay que resolverlo antes de llegar a unos 50 temas (ver sección 6).
-- **Orden recomendado:** F0 sonda (hecha) → F7a test de contenido (hecha) → F1 catálogo y carga perezosa (hecha) → F2 registro de estaciones (hecha) → F3 navegación por niveles (hecha) → F4 Álbum jerárquico → F5 recorridos y "Continuar" → F6 tamaño y distribución → F7b herramientas de contenido. F8 (suelo que sigue a la cámara) solo si hace falta.
+- **Orden recomendado:** F0 sonda (hecha) → F7a test de contenido (hecha) → F1 catálogo y carga perezosa (hecha) → F2 registro de estaciones (hecha) → F3 navegación por niveles (hecha) → F4 Álbum jerárquico (hecha) → F4 Álbum jerárquico → F5 recorridos y "Continuar" → F6 tamaño y distribución → F7b herramientas de contenido. F8 (suelo que sigue a la cámara) solo si hace falta.
 - **No se rompe nada guardado:** los ids de paquete y de pareja y el formato de `progress.json` se conservan (solo se agregan claves).
 
 | Fase | Qué | Tamaño | Visible para el jugador |
@@ -181,18 +181,17 @@ Packs.release(pairs: Array) -> void    # suelta las referencias (el motor libera
 
 ### 4.3 Navegación por niveles (F2 y F3)
 
-**Fila de estaciones propuesta** (X del mundo; hoy entre paréntesis):
+**Fila de estaciones** (X del mundo; así quedó tras F3 y F4):
 
 ```
- ayuda   álbum   menú    categ.  materias  temas   hoja     tablero  victoria
- -70     -60     -50     -40     -30       -20     -10       0       +10
+ ayuda   menú    categ.  materias  temas   hoja     tablero  victoria
+ -60     -50     -40     -30       -20     -10       0       +10
 ```
 
 - Todas las estaciones quedan a 10 unidades de la anterior (fila pareja).
-- Hasta F4 el álbum sigue a la izquierda del menú (-60) y la ayuda en -70; cuando el álbum pase a la posición "hoja", la ayuda se corre 10 a la derecha (-50).
+- Desde F4 el álbum ya no es una estación propia a la izquierda del menú: su mesa de parejas vive en la posición "hoja" (-10), así que la ayuda quedó en -60.
 - La estación "hoja" (-10) es la que sigue a un tema: **Modo** si se viene a jugar, **Álbum de un paquete** si se viene al Álbum (ver 4.4).
-- El álbum deja de ser una estación propia a la izquierda del menú; la ayuda se corre 10 a la derecha (-50).
-- `FloorCubes.X_MIN` (-79) cubre todo; revisarlo en el test al mover estaciones.
+- `FloorCubes.X_MIN` (-69) cubre todo; revisarlo en el test al mover estaciones.
 
 **Qué muestra cada nivel:**
 
@@ -221,7 +220,7 @@ El Álbum usa **el mismo navegador** con propósito `album`: menú → categorí
 - La hoja es `StationAlbum.build()` con **una sola sección** (el paquete): cabecera, barra y las parejas. Con el tope de 60 parejas por paquete son ≤ 120 fichas y ~18 unidades de alto, acotado por construcción.
 - El diálogo de dato curioso y el aviso de "aún no está dominada" no cambian.
 - Se mantiene una loseta superior con el total de la colección ("Toda tu colección: X de Y parejas dominadas").
-- La estación pasa a vivir en la posición "hoja" (-9). Su mesa (6 columnas, ~6,4 de ancho) cabe entre la de temas (-15) y el tablero (0) sin tocarlos; verificarlo con la prueba de vuelo en pantalla ancha.
+- La estación pasa a vivir en la posición "hoja" (-10). Su mesa (6 columnas, ~6,4 de ancho) cabe entre la de temas (-20) y el tablero (0) sin tocarlos; verificarlo con la prueba de vuelo en pantalla ancha.
 
 ### 4.5 Recorridos, repaso y "Continuar" (F5)
 
@@ -302,13 +301,18 @@ El cambio más visible y el más grande. Se probó con capturas de cada nivel (5
 - Pendiente de este paso: probarlo en el móvil (sobre todo el vuelo largo menú → categorías) y decidir si "Para todos" y "Más" se quedan en el nivel 0; "Continuar" llega en F5.
 - Riesgo que se mantiene: es un toque más para llegar a una materia. No se dejó un interruptor para volver a la lista vieja: si en el móvil no convence, la marcha atrás es revertir el parche.
 
-### F4. Álbum jerárquico
+### F4. Álbum jerárquico (hecha)
 
-- `scripts/main.gd`: `_go_album()` abre el navegador con propósito `album`; la hoja llama a `board.build_album([sección])`.
-- `scripts/board.gd`: `album_station` pasa a la posición "hoja" (-9); se retira `ALBUM_X`.
-- `scripts/station_album.gd`: sin cambios grandes (ya acepta una lista de secciones); añadir la loseta/rótulo de resumen de colección si se mantiene.
-- Pruebas: `test_flow` (parte del álbum) con una sola sección; comprobar ≤ 120 fichas.
-- Criterio: nunca hay más de 120 fichas 3D en el Álbum; Atrás vuelve nivel a nivel; el dato curioso funciona.
+- `scripts/main.gd`: `_go_album()` activa `_album_mode` y abre el nivel 0 del mismo árbol que Materias. En ese modo las tarjetas muestran lo dominado (y una barra de dominadas) en vez del nivel, y tocar un paquete llama a `_open_album_pack()` en lugar de jugar. `_open_album_pack()` hidrata solo las parejas de ese paquete, arma su mesa, vacía la del modo (comparten lugar), olvida el desplazamiento de la vista y vuela a la estación; `_close_album_pack()` vuelve a la lista de la que venía y las texturas se sueltan al terminar el vuelo. El total de la colección va en el subtítulo plano del rótulo "Álbum" del nivel 0 (no se agregó una loseta de resumen porque no haría nada al tocarla). `_go_menu()` termina el modo álbum.
+- `scripts/board.gd`: `ALBUM_X` es ahora `MODE_X`; `HELP_X` pasa de -70 a -60. `build_album()` acepta `with_category`.
+- `scripts/station_album.gd`: `build(data, with_category = true)`; la vista de un solo paquete va sin cabecera de categoría, porque sumaría solo ese paquete y repetiría la cifra de la cabecera del paquete.
+- `scripts/ui.gd`: el botón de volver del álbum dice a qué lista regresa ("Materias" o "Temas", `set_album_back`).
+- `scripts/floor_cubes.gd`: `X_MIN` pasa de -79 a -69 (con la ayuda en -60 conserva el mismo margen de 9).
+- `tools/probe_escala.gd`: mide la mesa del paquete más largo y deja el modelo anterior (todo en una mesa) como comparación.
+- Pruebas: `test_flow` (el bloque del Álbum se reescribió: camino, mesa de un paquete, modo vacío, dato curioso, Atrás y liberación de texturas) y `test_nav` (Álbum con el catálogo sintético y con un paquete de 60 parejas).
+- Criterio cumplido: nunca hay más de 120 fichas 3D en el Álbum (con el catálogo real, la mesa más larga tiene 24); con el paquete más largo posible (60 parejas) el suelo se queda en 5 562 cubos, su mínimo; Atrás vuelve nivel a nivel; el dato curioso funciona.
+- Medición (escritorio, sin GPU): el modelo anterior, todo en una mesa, tenía 368 fichas, 112 unidades de alto y 9 589 cubos; ×10 serían 3 680 fichas y 73 322 cubos. El modelo nuevo tiene 24 fichas y 9 unidades de alto en el paquete más largo, y el suelo no depende del catálogo.
+- Pendiente de este paso: probarlo en el móvil. El botón de volver de la mesa nombra la lista de destino y no el nivel anterior del recorrido; si confunde, se cambia el texto en `_open_album_pack`.
 
 ### F5. Recorridos, repaso por materia y "Continuar"
 
