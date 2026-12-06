@@ -1,6 +1,6 @@
 # Plan de escalabilidad: de 19 a unos 200 temas
 
-Estado: **propuesta aprobada en conversación (30 de noviembre de 2026)**. Objetivo declarado por el autor: unos **200 temas** en uno o dos años. Nada de lo descrito aquí está implementado todavía, salvo la sonda de medición (`tools/probe_escala.gd`), el test de contenido (F7a, `tests/test_catalog.gd`) el catálogo liviano con carga perezosa (F1) el registro de estaciones de `Board` (F2) la navegación por niveles (F3) y el Álbum jerárquico (F4).
+Estado: **propuesta aprobada en conversación (30 de noviembre de 2026)**. Objetivo declarado por el autor: unos **200 temas** en uno o dos años. Hechas hasta ahora: la sonda de medición (`tools/probe_escala.gd`), el test de contenido (F7a, `tests/test_catalog.gd`), el catálogo liviano con carga perezosa (F1), el registro de estaciones de `Board` (F2), la navegación por niveles (F3) y el Álbum jerárquico (F4). El resto (F5, F6, F7b y F8) está pendiente; para retomar, ver `docs/ENTREGA_2026-12-06.md`.
 
 Este documento sirve para retomar el trabajo en cualquier momento: explica por qué hay que reestructurar (con mediciones), cómo debe quedar el proyecto, en qué orden hacerlo, qué archivos se tocan en cada paso y cómo saber que cada paso salió bien. Las cifras marcadas como *estimación* o *propuesta* son juicio de diseño, no mediciones.
 
@@ -9,7 +9,7 @@ Este documento sirve para retomar el trabajo en cualquier momento: explica por q
 - **Problema:** hoy cada pantalla de lista (Materias, Álbum) es una mesa larga que muestra todo a la vez, y todas las texturas se cargan al arrancar. Con 10 veces más contenido, el Álbum tendría 3 680 fichas 3D y el suelo de cubos pasaría de 9 600 a 73 000 instancias. En un móvil modesto eso no corre.
 - **Solución en una frase:** *toda lista tiene un tamaño acotado* (navegación Categoría → Materia → Tema, y el Álbum con la misma jerarquía) y *solo se carga lo que se va a usar* (catálogo liviano + texturas bajo demanda).
 - **Riesgo aparte, y grande:** el **tamaño de la app**. Con el formato de textura actual cada pareja pesa unos 0,35 MB; 200 temas serían unos 680 MB, muy por encima del límite de 200 MB del módulo base de Google Play. Hay que resolverlo antes de llegar a unos 50 temas (ver sección 6).
-- **Orden recomendado:** F0 sonda (hecha) → F7a test de contenido (hecha) → F1 catálogo y carga perezosa (hecha) → F2 registro de estaciones (hecha) → F3 navegación por niveles (hecha) → F4 Álbum jerárquico (hecha) → F4 Álbum jerárquico → F5 recorridos y "Continuar" → F6 tamaño y distribución → F7b herramientas de contenido. F8 (suelo que sigue a la cámara) solo si hace falta.
+- **Orden recomendado:** F0 sonda (hecha) → F7a test de contenido (hecha) → F1 catálogo y carga perezosa (hecha) → F2 registro de estaciones (hecha) → F3 navegación por niveles (hecha) → F4 Álbum jerárquico (hecha) → F5 recorridos y "Continuar" → F6 tamaño y distribución → F7b herramientas de contenido. F8 (suelo que sigue a la cámara) solo si hace falta.
 - **No se rompe nada guardado:** los ids de paquete y de pareja y el formato de `progress.json` se conservan (solo se agregan claves).
 
 | Fase | Qué | Tamaño | Visible para el jugador |
