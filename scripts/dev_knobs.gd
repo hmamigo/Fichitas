@@ -116,9 +116,6 @@ static func all() -> Array:
 		_knob("luz", "Luz ambiental", "Board.AMBIENT_ENERGY", 0.0, 0.5, 0.01,
 			func() -> float: return Board.AMBIENT_ENERGY,
 			func(v: float) -> void: Board.AMBIENT_ENERGY = v),
-		_knob("luz", "Opacidad del polvo de luz", "Board.MOTE_ALPHA", 0.0, 2.0, 0.01,
-			func() -> float: return Board.MOTE_ALPHA,
-			func(v: float) -> void: Board.MOTE_ALPHA = v),
 
 		# ---------- Suelo ----------
 		_knob("floor", "Distancia mesa-suelo (SINK)", "FloorCubes.SINK", 0.0, 8.0, 0.1,
