@@ -162,5 +162,20 @@ func _run() -> void:
 			if c is CPUParticles3D:
 				left += 1
 	check(left == 0, "las chispas se limpian solas")
+	print("Lámpara cálida")
+	b.start(_pairs(3))
+	for i in 3:
+		await process_frame
+	var far = b.tiles[0]
+	for t in b.tiles:
+		if t.home.length() > far.home.length():
+			far = t
+	var focus := Vector3(far.home.x, 0.0, far.home.z)
+	b._tap(far)
+	await create_timer(0.3).timeout
+	check(b._warm_offset.length() > 0.05 and b._warm_offset.dot(focus) > 0.0,
+		"la lámpara se desvía hacia la ficha tocada")
+	await create_timer(2.5).timeout
+	check(b._warm_offset.length() < 0.03, "la lámpara vuelve al centro")
 	print("Resultado: %s" % ("TODO OK" if fails == 0 else "%d fallos" % fails))
 	quit(0 if fails == 0 else 1)

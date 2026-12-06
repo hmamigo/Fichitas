@@ -49,6 +49,11 @@ const MATCH_ALPHA := 0.68  # opacidad de las fichas resueltas (un poco translúc
 static var MOON_ENERGY := 0.40     # luz direccional (la que proyecta sombras)
 static var WARM_ENERGY := 0.55     # lámpara cálida sobre la mesa, sin sombras propias
 static var WARM_BREATH := 0.03     # cuánto late la lámpara (fracción de su energía)
+# La misma lámpara se desvía hacia la ficha tocada (o el centro de la pareja) y vuelve al punto de mira.
+static var WARM_FOLLOW := 1.20     # desvío máximo hacia el toque, en unidades del mundo (0 = no se mueve)
+static var WARM_FOLLOW_SECS := 0.18  # qué tan rápido llega al toque
+static var WARM_HOLD_SECS := 0.35    # cuánto se queda sobre el toque antes de volver
+static var WARM_RETURN_SECS := 0.55  # qué tan rápido vuelve al centro
 static var AMBIENT_ENERGY := 0.12 # luz ambiental fría: lo justo para no perder el relieve
 static var SKY_ENERGY := 0.13      # brillo del entorno (reflejos del metal)
 const CLEARCOAT := 0.8             # barniz de las caras
@@ -155,6 +160,9 @@ var wave_mesh: ArrayMesh
 var ground_mat: StandardMaterial3D
 var far_mat: StandardMaterial3D
 var warm: OmniLight3D          # lámpara cálida: acompaña al punto de mira, sin sombras
+var _warm_focus: Vector3 = Vector3.ZERO   # ficha/pareja marcada por el último toque
+var _warm_hold: float = 0.0               # segundos que falta para soltar el foco
+var _warm_offset: Vector3 = Vector3.ZERO  # desvío actual respecto al punto de mira
 
 const FOG_COLOR := Color("101d38")   # fondo y niebla de la noche
 const MOON_COLOR := Color("a9c8ff")
@@ -214,6 +222,7 @@ func start(pairs: Array, pop_delay: float = 0.0) -> void:
 	# El vuelo lo pide `main` antes de llamar aquí; si nadie lo hizo (pruebas), se salta.
 	if station != "game" and _settled:
 		fly_to_station("game", 0.0)
+	_clear_warm()
 	gen += 1
 	active = true
 	err.clear()
@@ -288,6 +297,7 @@ func _stop_glide() -> void:
 func _next_round() -> void:
 	_done_pairs += tiles.size() / 2
 	_round += 1
+	_clear_warm()
 	gen += 1
 	err.clear()
 	revealed.clear()
@@ -298,6 +308,7 @@ func _next_round() -> void:
 func stop() -> void:
 	_stop_glide()
 	_stop_intro()
+	_clear_warm()
 	gen += 1
 	active = false
 	ptrs.clear()
@@ -746,6 +757,21 @@ func _blend(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
 		"yaw": lerpf(float(a["yaw"]), float(b["yaw"]), t),
 	}
 
+## Marca la ficha (o el centro de la pareja) tocada para que la lámpara se desvíe hacia ella.
+## Solo en el tablero: en las estaciones la luz sigue al punto de mira como siempre.
+func _focus_warm(at: Vector3) -> void:
+	if station != "game" or not active:
+		return
+	_warm_focus = at
+	_warm_hold = WARM_HOLD_SECS
+
+## Vuelve al centro enseguida al salir del tablero o al pasar de ronda, para no arrastrar
+## la luz hacia una ficha que ya no se ve.
+func _clear_warm() -> void:
+	_warm_focus = Vector3.ZERO
+	_warm_hold = 0.0
+	_warm_offset = Vector3.ZERO
+
 func _update_cam() -> void:
 	var to: Dictionary = _pose()
 	var b: Vector2 = _pan_bounds(float(to["dist"]))
@@ -767,9 +793,22 @@ func _update_cam() -> void:
 	# El alcance de las sombras sigue a la cámara: con un límite fijo desaparecían al alejarse
 	# (niveles grandes, menú, materias), justo cuando más se ve el suelo bajo las mesas.
 	sun.directional_shadow_max_distance = d + SHADOW_REACH
-	# La lámpara cálida viaja con la mesa mirada (también durante el vuelo entre estaciones).
+	# La lámpara cálida viaja con la mesa mirada (también durante el vuelo entre estaciones)
+	# y se desvía hacia la última ficha o pareja tocada, para volver después al centro.
 	if warm != null:
-		warm.position = target + Vector3(0.0, WARM_HEIGHT, 0.0)
+		var dt: float = get_process_delta_time()
+		var following: bool = station == "game" and active and _warm_hold > 0.0
+		var goal: Vector3 = Vector3.ZERO
+		if following:
+			var toward := Vector3(_warm_focus.x - target.x, 0.0, _warm_focus.z - target.z)
+			if toward.length() > WARM_FOLLOW:
+				toward = toward.normalized() * WARM_FOLLOW
+			goal = toward
+			_warm_hold = maxf(0.0, _warm_hold - dt)
+		# Interpolación exponencial: mismo costo en la ida y en la vuelta, sin tween ni nodos nuevos.
+		var tau: float = WARM_FOLLOW_SECS if following else WARM_RETURN_SECS
+		_warm_offset = _warm_offset.lerp(goal, 1.0 - exp(-dt / maxf(tau, 0.001)))
+		warm.position = target + Vector3(0.0, WARM_HEIGHT, 0.0) + _warm_offset
 		# Respiración muy leve: la lámpara late despacio, no parpadea.
 		warm.light_energy = WARM_ENERGY * light_scale * (1.0 + WARM_BREATH * sin(Time.get_ticks_msec() * 0.0007))
 	# La onda de luz interna del suelo sale de la mesa mirada (también durante los vuelos).
@@ -804,6 +843,7 @@ func forget_view(name: String) -> void:
 func fly_to_station(name: String, secs: float, start_at: float = 0.0) -> void:
 	_stop_glide()  # si venimos de cambiar de ronda, su deslizamiento no debe pelear con el vuelo
 	_stop_intro()
+	_clear_warm()  # durante el vuelo la lámpara acompaña al punto de mira, no a una ficha que se va
 	if _fly != null:
 		_fly.kill()
 	_remember_view()
@@ -1078,6 +1118,7 @@ func _pinch_distance() -> float:
 # ---------- Reglas ----------
 
 func _tap(t: Tile) -> void:
+	_focus_warm(Vector3(t.home.x, 0.0, t.home.z))
 	if mode == "assoc":
 		_tap_assoc(t)
 	else:
@@ -1150,6 +1191,7 @@ func _resolve_assoc(a: Tile, b: Tile) -> void:
 		_shake(b)
 
 func _resolve_ok(a: Tile, b: Tile) -> void:
+	_focus_warm(Vector3((a.home.x + b.home.x) * 0.5, 0.0, (a.home.z + b.home.z) * 0.5))
 	_unglow(a)
 	_unglow(b)
 	_match(a)

@@ -1,6 +1,6 @@
 # Efectos visuales de la entrega de diciembre de 2026
 
-Registro de los experimentos visuales hechos en la rama `experiment/effects-v2` e integrados en `main`. Todos respetan el renderizador **Compatibility** y Android: sin glow en móvil, 3D al 75 % de resolución y el 2D nítido. Las cifras de cuadro se tomaron en escritorio con Radeon R7; sirven para descartar costos grandes, no para estimar fps de un celular. Lo que manda siempre es el móvil y `AGENTS.md`.
+Registro de los experimentos visuales integrados en `main` (los de la rama `experiment/effects-v2` y el seguimiento de la lámpara posterior). Todos respetan el renderizador **Compatibility** y Android: sin glow en móvil, 3D al 75 % de resolución y el 2D nítido. Las cifras de cuadro se tomaron en escritorio con Radeon R7; sirven para descartar costos grandes, no para estimar fps de un celular. Lo que manda siempre es el móvil y `AGENTS.md`.
 
 ## 1. Polvo de luz retirado
 
@@ -35,6 +35,14 @@ En Godot 4.7 el eje `wght` se escribe con `variation_opentype = {2003265652: pes
 ## 6. Relieve falso en las letras de los rótulos
 
 `Cards.LABEL_RAISE = 1,5` px hornea una sombra desplazada y un filete claro en los títulos de `Cards.label()` (el subtítulo recibe el 60 %). Es solo textura: el rótulo sigue siendo plano, sin geometría ni costo por cuadro. Perilla "Relieve de las letras", grupo **Layout**; 0 lo apaga. Verificado con recortes ampliados: 1,5 da un relieve sutil y 3 ya ensucia el texto chico.
+
+## 7. La lámpara sigue al toque
+
+La lámpara cálida ya existente (`Board.warm`, `OmniLight3D` sin sombras) se desvía hacia la ficha tocada —o al centro de la pareja recién formada— y vuelve al punto de mira. Todo pasa en `Board._update_cam()`: una interpolación exponencial del desplazamiento de esa misma luz, sin tween, nodos ni mapas de sombras nuevos. Al salir del tablero o cambiar de ronda el desplazamiento se pone en cero, así el vuelo no arrastra la luz hacia una ficha que ya no se ve.
+
+- Parámetros (`static var` de `board.gd`): `WARM_FOLLOW` 1,2 u de desvío máximo · `WARM_FOLLOW_SECS` 0,18 s de ida · `WARM_HOLD_SECS` 0,35 s de permanencia · `WARM_RETURN_SECS` 0,55 s de vuelta.
+- Perillas del taller, grupo **Luz**: "Desvío de la lámpara al toque", "Ida de la lámpara al toque (s)", "Permanencia en el toque (s)" y "Vuelta de la lámpara al centro (s)". `WARM_FOLLOW = 0` apaga el desvío; la energía y la respiración no cambian.
+- Costo: es la luz que ya se reposicionaba cada cuadro; no suma llamadas de dibujo ni sombras. `test_game` comprueba que se desvía y vuelve, y `test_tuning` que las cuatro perillas existen y devuelven lo escrito.
 
 ## Verificación
 
