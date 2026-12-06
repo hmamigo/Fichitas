@@ -42,11 +42,13 @@ const FACE := 0.425   # semiancho de la cara con la imagen
 const REST_Y := 0.06   # altura de las fichas pendientes: separadas de la losa
 const MATCH_Y := -0.09  # las resueltas se hunden en la losa
 const FLASH_Y := 0.15      # altura del destello sobre las fichas pendientes
+const WAVE_Y := -0.10      # la onda plana apoya sobre la losa de la mesa, debajo de las fichas
 const MATCH_ALPHA := 0.68  # opacidad de las fichas resueltas (un poco translúcidas)
 # Iluminación de noche: luna fría que dibuja las sombras y una lámpara cálida que sigue a la mesa.
 # Ajustables en el taller (dev_knobs) y con las flechas ↑ ↓ del taller de pruebas de luz.
 static var MOON_ENERGY := 0.40     # luz direccional (la que proyecta sombras)
 static var WARM_ENERGY := 0.55     # lámpara cálida sobre la mesa, sin sombras propias
+static var WARM_BREATH := 0.03     # cuánto late la lámpara (fracción de su energía)
 static var AMBIENT_ENERGY := 0.2  # luz ambiental fría: lo justo para no perder el relieve
 static var SKY_ENERGY := 0.13      # brillo del entorno (reflejos del metal)
 const CLEARCOAT := 0.8             # barniz de las caras
@@ -155,6 +157,7 @@ var face_up: ArrayMesh
 var face_down: ArrayMesh
 var ring_mesh: ArrayMesh
 var halo_mesh: ArrayMesh
+var wave_mesh: ArrayMesh
 var ground_mat: StandardMaterial3D
 var far_mat: StandardMaterial3D
 var warm: OmniLight3D          # lámpara cálida: acompaña al punto de mira, sin sombras
@@ -184,6 +187,8 @@ func _ready() -> void:
 	# Destello y halo con la silueta de la ficha (losa de 0.49 y esquinas de 0.16, desplazada 0.01)
 	ring_mesh = TileMesh.ring(0.50, 0.74, 0.0, 8, 0.17)
 	halo_mesh = TileMesh.ring(0.50, 0.565, 0.0, 8, 0.17)
+	# Onda plana sobre la mesa: arranca en el borde de la ficha y se abre hacia afuera.
+	wave_mesh = TileMesh.ring(0.52, 0.58, 0.0, 20)
 	# Mesas del mundo (vacías hasta que main las vista). Todas pasan por `_add_station`: el orden
 	# de aquí es el del registro y fija el de los huecos del suelo.
 	menu_station = _add_station("menu", StationMenu.new(), MENU_X) as StationMenu
@@ -826,6 +831,8 @@ func _update_cam() -> void:
 	# La lámpara cálida viaja con la mesa mirada (también durante el vuelo entre estaciones).
 	if warm != null:
 		warm.position = target + Vector3(0.0, WARM_HEIGHT, 0.0)
+		# Respiración muy leve: la lámpara late despacio, no parpadea.
+		warm.light_energy = WARM_ENERGY * light_scale * (1.0 + WARM_BREATH * sin(Time.get_ticks_msec() * 0.0007))
 	# El polvo va más abajo que las mesas: se ve detrás de ellas en cualquier estación.
 	if motes != null:
 		motes.position = target - Vector3(0.0, MOTE_DROP, 0.0)
@@ -1253,6 +1260,17 @@ func _flash(t: Tile, col: Color) -> void:
 	tw.tween_property(mi, "scale", Vector3.ONE * 1.45, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(mat, "albedo_color:a", 0.0, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.chain().tween_callback(mi.queue_free)
+	# Segunda onda, plana sobre la mesa: sale del borde de la ficha y se abre hacia afuera.
+	var wave := _ring_node(Color(col.r, col.g, col.b, 0.60), wave_mesh)
+	wave.position.y = WAVE_Y - MATCH_Y
+	t.node.add_child(wave)
+	var wmat: StandardMaterial3D = wave.material_override
+	wmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD   # suma luz: se lee dorada sobre la losa
+	var wt := wave.create_tween()
+	wt.set_parallel(true)
+	wt.tween_property(wave, "scale", Vector3.ONE * 1.5, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	wt.tween_property(wmat, "albedo_color:a", 0.0, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	wt.chain().tween_callback(wave.queue_free)
 
 ## Chispas al emparejar: un puñado de estrellas que saltan de la ficha y se apagan.
 ## Cuelgan de la ficha (se liberan con ella) y van en coordenadas globales, para que
@@ -1357,6 +1375,7 @@ func _flip(t: Tile, up: bool) -> void:
 	t.up = up
 	# El brillo va en la cara que queda a la vista al terminar el giro.
 	TileLook.sheen(self, t.face_mat if up else t.back_mat)
+	TileLook.rim(self, t.body_mat)
 	var tw := t.node.create_tween()
 	tw.tween_property(t.flip, "rotation:z", 0.0 if up else PI, 0.33).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	var hop := t.node.create_tween()

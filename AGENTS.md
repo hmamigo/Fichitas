@@ -59,6 +59,7 @@ Todo ocurre sobre el **mismo suelo de cubos de colores**. No se cambia de pantal
 
 - **Sonido y vibración al tocar**: toda loseta de una estación emite `sfx("tap")`, que suena y vibra corto (duración y amplitud por efecto en `main.VIBE`; menos de ~20 ms casi no se siente en un móvil). `Board` repite la señal de cada estación (`_relay_sfx`) y `main` la reproduce. Al agregar una estación, heredá de `Station` y registrala con `Board._add_station()`, que ya conecta su `sfx` al relé.
 - **Botones con relieve**: los botones 2D (`_enamel_tile` y `Pill`) se hunden al pulsar (se achata el filo inferior, se acorta la sombra y el contenido baja) y vuelven al soltar; las losetas 3D (`Plaque`) suben con un pequeño *squash*. Objetivos táctiles: botón de volver 104 px lógicos y ajustes 92. Las variantes de `Button` y `Pill` tienen estado deshabilitado definido.
+- **Brillo al tocar**: cada ficha o loseta enciende un barrido diagonal en la cara (`TileLook.sheen`) y un pulso dorado en el borde (`TileLook.rim`); al emparejar, una onda plana sale del borde de cada ficha sobre la mesa. Son pasadas aditivas de 0,34–0,55 s que se retiran solas, así en reposo no cuestan nada. La lámpara cálida respira ±3 % muy despacio.
 - **Las listas recuerdan dónde estabas**: Materias, Álbum y Cómo jugar guardan desplazamiento y zoom al cambiar de estación (`Board._view_mem`) y los restauran al volver; la primera visita empieza por arriba. El valor guardado se recorta solo con los límites de la mesa, así que nunca queda fuera.
 - **Aviso de desplazamiento**: la primera vez que se abre una lista larga, `main._show_pan_hint()` muestra "Deslizá para recorrer y usá dos dedos para acercar." y lo recuerda en `Progress.data["hint"]`.
 - **El tablero se limpia al llegar**: `Board._arrive()` retira las fichas recién al terminar el vuelo (si la estación destino no es la partida), así el mundo no se vacía antes de que la cámara se vaya. No hay que llamar `board.stop()` al salir de una estación.
@@ -184,7 +185,7 @@ Fichitas/
 | `station_help.gd` | Mesas de la ayuda: dos secciones (título e instrucciones) con cabecera plana y marco de color, cuatro pasos numerados y tres demos con pie (Memoria, Asociación y recorrido); no se toca nada. |
 | `album_tile.gd` | Ficha del álbum (boca arriba si la pareja está dominada). |
 | `plaque.gd` | Loseta genérica del mundo: cara horneada, pulsación y animación de entrada. |
-| `tile_look.gd` | Piezas visuales compartidas: metal dorado, dorso con emblema, mesas con marco y el barrido de brillo (`sheen`) de fichas y losetas. |
+| `tile_look.gd` | Piezas visuales compartidas: metal dorado, dorso con emblema, mesas con marco y los efectos de toque (`sheen` y `rim`) de fichas y losetas. |
 | `tile_mesh.gd` | Mallas procedurales: losa redondeada con bisel y caras planas. |
 | `pick3d.gd` | Toques sobre piezas planas: rayo desde la cámara contra el plano de la mesa. |
 | `face_tex.gd` | Hornea controles 2D a textura para usarlos como cara de una loseta. |
@@ -253,7 +254,7 @@ godot --headless --path . --script res://tests/compile_shaders.gd
 | Prueba | Qué cubre |
 |---|---|
 | `run_tests` | Malla de ficha y carga de los paquetes oficiales (las cifras salen de `packs/index.json`). |
-| `test_game` | Reglas del tablero: parejas (por toque), victoria, chispas, brillo al tocar (se enciende y se retira solo) y nivel de 24 parejas (4 rondas de 6). |
+| `test_game` | Reglas del tablero: parejas (por toque), victoria, chispas, brillo y borde al tocar (se encienden y se retiran solos) y nivel de 24 parejas (4 rondas de 6). |
 | `test_groups` | Materias con temas: datos (`apply_groups`, `top_level`), apertura de una categoría y de una materia, vuelo a la mesa de temas (a la derecha de las materias) y de regreso, botón de volver en cada nivel, Atrás paso a paso y recuperación del desplazamiento. |
 | `test_nav` | Navegación por niveles: camino completo categorías → materias → temas → modo y de vuelta, caminos inválidos, y con un catálogo sintético de más de 200 temas: tope de losetas por lista, todos los temas alcanzables, suelo dentro de presupuesto y vista sobre el suelo en los extremos de cada lista. |
 | `test_rounds` | Reparto en rondas (`Levels.round_sizes`), 2 columnas, límites de desplazamiento vertical, paso entre rondas con el contador acumulado y `won` una sola vez. |

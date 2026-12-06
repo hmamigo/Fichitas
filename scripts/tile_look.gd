@@ -7,6 +7,8 @@ const GOLD := Color("e9b949")
 const FACE := 0.425   # semiancho de la cara de la ficha del tablero (para el bisel)
 const SHEEN_SHADER := preload("res://assets/shaders/tile_sheen.gdshader")
 const SHEEN_SECS := 0.34   # lo que tarda el brillo en cruzar la cara
+const RIM_SHADER := preload("res://assets/shaders/gold_rim.gdshader")
+const RIM_SECS := 0.34     # lo que dura el pulso del borde dorado
 
 ## Aire entre dos mesas apiladas en una misma lista (Materias, Álbum). El marco sobresale
 ## 0,225 por lado, así que el hueco visible entre marcos es `TABLE_GAP` − 0,45.
@@ -71,6 +73,24 @@ static func sheen(host: Node, mat: StandardMaterial3D, secs: float = SHEEN_SECS)
 	var tw := host.create_tween()
 	tw.tween_method(func(v: float) -> void: fx.set_shader_parameter("progress", v), 0.0, 1.0, secs) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(func() -> void:
+		if mat.next_pass == fx:
+			mat.next_pass = null)
+
+## Pulso de borde sobre el cuerpo dorado, en el mismo gesto que el brillo de la cara.
+## Igual que `sheen`, se retira al terminar y no deja una pasada fija por ficha.
+static func rim(host: Node, mat: StandardMaterial3D, secs: float = RIM_SECS) -> void:
+	if host == null or mat == null or not host.is_inside_tree():
+		return
+	var fx := ShaderMaterial.new()
+	fx.shader = RIM_SHADER
+	fx.render_priority = 3
+	mat.next_pass = fx
+	var tw := host.create_tween()
+	tw.tween_method(func(v: float) -> void: fx.set_shader_parameter("strength", v), 0.0, 0.45, secs * 0.35) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v: float) -> void: fx.set_shader_parameter("strength", v), 0.45, 0.0, secs * 0.65) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void:
 		if mat.next_pass == fx:
 			mat.next_pass = null)

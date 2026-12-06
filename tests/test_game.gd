@@ -52,13 +52,13 @@ func _run() -> void:
 	var Q: Array = _of(b, ids[1])
 	b._tap(P[0])
 	await create_timer(0.1).timeout
-	check(P[0].face_mat.next_pass != null, "el toque enciende el brillo")
+	check(P[0].face_mat.next_pass != null and P[0].body_mat.next_pass != null, "el toque enciende brillo y borde")
 	b._tap(Q[0])
 	await create_timer(0.8).timeout
 	check(P[0].up and Q[0].up and b.lock, "pareja errónea visible y bloquea")
 	await create_timer(1.0).timeout
 	check(not P[0].up and not Q[0].up and not b.lock, "pareja errónea se voltea")
-	check(P[0].face_mat.next_pass == null and P[0].back_mat.next_pass == null, "el brillo se retira solo")
+	check(P[0].face_mat.next_pass == null and P[0].back_mat.next_pass == null and P[0].body_mat.next_pass == null, "brillo y borde se retiran solos")
 	b._tap(P[1])
 	await create_timer(0.1).timeout
 	b._tap(Q[1])

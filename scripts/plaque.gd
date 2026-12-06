@@ -93,6 +93,7 @@ func pop_in(delay: float) -> void:
 ## Rebote al tocar: sube y vuelve a su altura (la elegida o la de reposo).
 func press() -> void:
 	TileLook.sheen(self, _face_mat)
+	TileLook.rim(self, _body.material_override as StandardMaterial3D)
 	if _tw != null:
 		_tw.kill()
 	var rest_y: float = SEL_Y if selected else REST
