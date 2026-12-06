@@ -122,6 +122,9 @@ static func all() -> Array:
 		_knob("luz", "Ritmo de la luz del suelo (s)", "FloorCubes.PULSE_PERIOD", 2.0, 30.0, 0.5,
 			func() -> float: return FloorCubes.PULSE_PERIOD,
 			func(v: float) -> void: FloorCubes.PULSE_PERIOD = v),
+		_knob("luz", "Luz de los rótulos", "FlatLabel.GLOW", 0.0, 1.0, 0.02,
+			func() -> float: return FlatLabel.GLOW,
+			func(v: float) -> void: FlatLabel.set_glow(v)),
 
 		# ---------- Suelo ----------
 		_knob("floor", "Distancia mesa-suelo (SINK)", "FloorCubes.SINK", 0.0, 8.0, 0.1,
