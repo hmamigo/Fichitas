@@ -18,6 +18,9 @@ func _keys(station: StationSubjects) -> Array:
 	return out
 
 func _run() -> void:
+	Progress.path = "user://test_groups_progress.json"
+	if FileAccess.file_exists(Progress.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Progress.path))
 	print("Datos")
 	var groups: Array = [
 		{"id": "gm", "name": "Mates", "icon": "paquete", "category": "nerds", "color": ""},

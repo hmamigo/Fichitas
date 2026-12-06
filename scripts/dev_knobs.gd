@@ -26,6 +26,8 @@ static func all() -> Array:
 		_knob("cam", "Recorrido mínimo para el arco", "Board.ARC_MIN_TRAVEL", 0.0, 12.0, 0.5,
 			func() -> float: return Board.ARC_MIN_TRAVEL,
 			func(v: float) -> void: Board.ARC_MIN_TRAVEL = v),
+		_knob("cam", "Balanceo de inclinación en vuelos", "Board.TILT_SWING", -0.4, 0.4, 0.01,
+			func() -> float: return Board.TILT_SWING, func(v: float) -> void: Board.TILT_SWING = v),
 		_knob("cam", "Duración del deslizamiento entre rondas", "Board.GLIDE_SECS", 0.1, 1.5, 0.05,
 			func() -> float: return Board.GLIDE_SECS,
 			func(v: float) -> void: Board.GLIDE_SECS = v),

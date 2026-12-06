@@ -37,6 +37,9 @@ const MENU_LOOK_DZ := -0.2            # z de partida; `center_menu` la ajusta al
 static var ARC_GAIN := 0.30        # fracción del recorrido que se suma a la distancia en el punto medio
 static var ARC_MAX := 6.0
 static var ARC_MIN_TRAVEL := 4.0   # por debajo (p. ej. entre niveles) no hay arco
+# Balanceo de la inclinación durante el vuelo: se suma a `TILT` solo a mitad de camino y vuelve a 0 al llegar.
+# La pose de reposo mantiene una sola inclinación para todas las estaciones (la comprueba `test_flow`).
+static var TILT_SWING := 0.20   # radianes en el punto medio del vuelo (0 = sin balanceo)
 const HY := 0.065     # mitad del grosor de la ficha
 const FACE := 0.425   # semiancho de la cara con la imagen
 const REST_Y := 0.06   # altura de las fichas pendientes: separadas de la losa
@@ -46,15 +49,15 @@ const WAVE_Y := -0.10      # la onda plana apoya sobre la losa de la mesa, debaj
 const MATCH_ALPHA := 0.68  # opacidad de las fichas resueltas (un poco translúcidas)
 # Iluminación de noche: luna fría que dibuja las sombras y una lámpara cálida que sigue a la mesa.
 # Ajustables en el taller (dev_knobs) y con las flechas ↑ ↓ del taller de pruebas de luz.
-static var MOON_ENERGY := 0.40     # luz direccional (la que proyecta sombras)
-static var WARM_ENERGY := 0.55     # lámpara cálida sobre la mesa, sin sombras propias
+static var MOON_ENERGY := 0.60     # luz direccional (la que proyecta sombras)
+static var WARM_ENERGY := 0.35     # lámpara cálida sobre la mesa, sin sombras propias
 static var WARM_BREATH := 0.03     # cuánto late la lámpara (fracción de su energía)
 # La misma lámpara se desvía hacia la ficha tocada (o el centro de la pareja) y vuelve al punto de mira.
 static var WARM_FOLLOW := 1.20     # desvío máximo hacia el toque, en unidades del mundo (0 = no se mueve)
 static var WARM_FOLLOW_SECS := 0.18  # qué tan rápido llega al toque
 static var WARM_HOLD_SECS := 0.35    # cuánto se queda sobre el toque antes de volver
 static var WARM_RETURN_SECS := 0.55  # qué tan rápido vuelve al centro
-static var AMBIENT_ENERGY := 0.12 # luz ambiental fría: lo justo para no perder el relieve
+static var AMBIENT_ENERGY := 0.2 # luz ambiental fría: lo justo para no perder el relieve
 static var SKY_ENERGY := 0.13      # brillo del entorno (reflejos del metal)
 const CLEARCOAT := 0.8             # barniz de las caras
 const WARM_HEIGHT := 2.4          # altura de la lámpara sobre el punto de mira
@@ -780,9 +783,11 @@ func _update_cam() -> void:
 	to = _pose()  # con el paneo ya corregido
 	var p: Dictionary = to if _t >= 1.0 else _blend(_from, to, _t)
 	var d: float = float(p["dist"])
-	if _t < 1.0:
-		d += _arc * sin(PI * _t)
 	var tilt: float = float(p["tilt"])
+	if _t < 1.0:
+		# Durante el vuelo la cámara se aleja y se inclina un poco más; al llegar todo vuelve al reposo.
+		d += _arc * sin(PI * _t)
+		tilt += TILT_SWING * sin(PI * _t)
 	var target: Vector3 = p["target"]
 	var yaw: float = float(p["yaw"])
 	var off := Vector3(0.0, d * cos(tilt), d * sin(tilt)).rotated(Vector3.UP, yaw)
