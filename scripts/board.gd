@@ -49,15 +49,9 @@ const MATCH_ALPHA := 0.68  # opacidad de las fichas resueltas (un poco translúc
 static var MOON_ENERGY := 0.40     # luz direccional (la que proyecta sombras)
 static var WARM_ENERGY := 0.55     # lámpara cálida sobre la mesa, sin sombras propias
 static var WARM_BREATH := 0.03     # cuánto late la lámpara (fracción de su energía)
-static var AMBIENT_ENERGY := 0.2  # luz ambiental fría: lo justo para no perder el relieve
+static var AMBIENT_ENERGY := 0.12 # luz ambiental fría: lo justo para no perder el relieve
 static var SKY_ENERGY := 0.13      # brillo del entorno (reflejos del metal)
 const CLEARCOAT := 0.8             # barniz de las caras
-# Motas de luz: polvo tenue que flota detrás de las mesas y acompaña a la cámara en cada estación.
-static var MOTE_ALPHA := 1.5    # opacidad máxima de cada mota (se ajusta en el taller, grupo Luz)
-const MOTE_COUNT := 150
-const MOTE_LIFE := 14.0
-const MOTE_DROP := 2.0           # altura del centro del campo por debajo del punto de mira
-const MOTE_BOX := Vector3(7.0, 1.6, 7.0)  # alrededor de la mesa; lo que queda bajo la losa se oculta solo
 const WARM_HEIGHT := 2.4          # altura de la lámpara sobre el punto de mira
 const WARM_RANGE := 16.0
 # Chispas al emparejar (ajustables)
@@ -161,7 +155,6 @@ var wave_mesh: ArrayMesh
 var ground_mat: StandardMaterial3D
 var far_mat: StandardMaterial3D
 var warm: OmniLight3D          # lámpara cálida: acompaña al punto de mira, sin sombras
-var motes: CPUParticles3D      # polvo luminoso detrás de las mesas, sigue a la cámara
 
 const FOG_COLOR := Color("101d38")   # fondo y niebla de la noche
 const MOON_COLOR := Color("a9c8ff")
@@ -514,59 +507,6 @@ func _make_sky() -> Sky:
 	sky.sky_material = sm
 	return sky
 
-## Polvo de luz detrás de las mesas: puntos difusos que derivan sin rumbo. El emisor acompaña a la
-## cámara para que haya motas en todas las estaciones, pero las partículas viven en el mundo: al
-## desplazarse, se mueven con el suelo y las mesas, no pegadas a la pantalla.
-func _make_motes() -> void:
-	var q := QuadMesh.new()
-	q.size = Vector2(0.24, 0.24)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_texture = UiTheme.radial_glow(64, Color.WHITE)
-	m.vertex_color_use_as_albedo = true
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	m.render_priority = 1
-	q.material = m
-	motes = CPUParticles3D.new()
-	# Antes del `preprocess`: si no, el campo se rellena en el origen y algunas motas salen
-	# por encima de la mesa del tablero (y se ven sobre las fichas).
-	motes.position = Vector3(MENU_X, -MOTE_DROP, 0.0)
-	motes.mesh = q
-	motes.amount = MOTE_COUNT
-	motes.lifetime = MOTE_LIFE
-	motes.preprocess = MOTE_LIFE  # el campo nace lleno, no tarda en aparecer
-	motes.emitting = true
-	motes.local_coords = false    # coordenadas del mundo: con el paneo se mueven como el suelo y las mesas
-	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	motes.emission_box_extents = MOTE_BOX
-	motes.direction = Vector3.ZERO
-	motes.spread = 180.0
-	motes.initial_velocity_min = 0.06
-	motes.initial_velocity_max = 0.22
-	motes.gravity = Vector3.ZERO
-	motes.damping_min = 0.0
-	motes.damping_max = 0.0
-	motes.scale_amount_min = 0.45
-	motes.scale_amount_max = 1.05
-	motes.color_ramp = _mote_ramp()
-	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(motes)
-
-## Fundido de entrada y salida para que las motas no aparezcan ni desaparezcan de golpe.
-func _mote_ramp() -> Gradient:
-	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, 0.15, 0.85, 1.0])
-	var c := Color(0.78, 0.87, 1.0)
-	g.colors = PackedColorArray([
-		Color(c.r, c.g, c.b, 0.0),
-		Color(c.r, c.g, c.b, MOTE_ALPHA),
-		Color(c.r, c.g, c.b, MOTE_ALPHA),
-		Color(c.r, c.g, c.b, 0.0)])
-	return g
-
 ## Resolución del 3D según la plataforma: en móvil baja (mucho menos trabajo por pantalla) y se
 ## amplía con filtro bilineal; la capa 2D (interfaz y textos) no se ve afectada.
 func apply_render_scale(mobile: bool) -> void:
@@ -623,7 +563,6 @@ func _build_environment() -> void:
 	warm.omni_range = WARM_RANGE
 	warm.shadow_enabled = false
 	add_child(warm)
-	_make_motes()
 	# Suelo cercano: degradado radial que enmarca el tablero (se ajusta en _layout)
 	ground_pad = MeshInstance3D.new()
 	ground_mesh = PlaneMesh.new()
@@ -833,9 +772,9 @@ func _update_cam() -> void:
 		warm.position = target + Vector3(0.0, WARM_HEIGHT, 0.0)
 		# Respiración muy leve: la lámpara late despacio, no parpadea.
 		warm.light_energy = WARM_ENERGY * light_scale * (1.0 + WARM_BREATH * sin(Time.get_ticks_msec() * 0.0007))
-	# El polvo va más abajo que las mesas: se ve detrás de ellas en cualquier estación.
-	if motes != null:
-		motes.position = target - Vector3(0.0, MOTE_DROP, 0.0)
+	# La onda de luz interna del suelo sale de la mesa mirada (también durante los vuelos).
+	if floor_cubes != null:
+		floor_cubes.set_pulse_center(target)
 	cam.look_at(target, Vector3.UP)
 
 ## Límites del paneo (semiejes en X y Z) de la estación activa.
@@ -1027,8 +966,8 @@ func apply_lighting() -> void:
 	env.ambient_light_energy = AMBIENT_ENERGY * light_scale
 	if warm != null:
 		warm.light_energy = WARM_ENERGY * light_scale
-	if motes != null:
-		motes.color_ramp = _mote_ramp()   # la perilla de opacidad se aplica en caliente
+	if floor_cubes != null:
+		floor_cubes.apply_pulse()
 	print("Luz x%.2f: luna %.2f, cálida %.2f, ambiental %.2f" % [
 		light_scale, sun.light_energy, warm.light_energy if warm != null else -1.0,
 		env.ambient_light_energy])

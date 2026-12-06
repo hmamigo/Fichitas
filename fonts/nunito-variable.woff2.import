@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://v13nsbgw3fqo"
-path="res://.godot/imported/nunito-700.woff2-22eff4a81ccebf40736462e6ffd7b044.fontdata"
+uid="uid://c0dfy8ipan4hr"
+path="res://.godot/imported/nunito-variable.woff2-62a5c09e594152867df612be59a534fc.fontdata"
 
 [deps]
 
-source_file="res://fonts/nunito-700.woff2"
-dest_files=["res://.godot/imported/nunito-700.woff2-22eff4a81ccebf40736462e6ffd7b044.fontdata"]
+source_file="res://fonts/nunito-variable.woff2"
+dest_files=["res://.godot/imported/nunito-variable.woff2-62a5c09e594152867df612be59a534fc.fontdata"]
 
 [params]
 

@@ -43,6 +43,13 @@ const FADE_COLOR := Color("39548d")   # azul de la noche: los cubos se apagan ha
 static var FADE := 0.50
 static var NEAR_PALE := 0.18   # junto a la mesa, un poco más pálidos (mandan los colores de las fichas)
 static var TALL_LIGHT := 0.22  # cuanto más alto, más claro: así la profundidad también se ve desde arriba
+# Luz interna: cada `PULSE_PERIOD` segundos una onda sale de la mesa mirada y recorre el suelo.
+# Se apaga con `PULSE_ENERGY = 0`. Ajustables en el taller (grupo Luz).
+static var PULSE_ENERGY := 0.45
+static var PULSE_PERIOD := 12.0
+static var PULSE_SPEED := 10.0
+static var PULSE_FLASH := 0.07
+const PULSE_SHADER := preload("res://assets/shaders/floor_cubes.gdshader")
 const SEED := 20261112
 const PALETTE: Array[Color] = [
 	Color("ffc629"), Color("42cd84"), Color("4a8ff5"), Color("ff7a6b"),
@@ -50,6 +57,8 @@ const PALETTE: Array[Color] = [
 ]
 
 var mmi: MultiMeshInstance3D
+var _mat: ShaderMaterial        # material de los cubos (color por instancia + luz interna)
+var _center := Vector2(INF, INF)
 var z_far: int = Z_FAR         # profundidad actual del suelo (ver set_depth)
 var z_near: int = Z_NEAR
 var _cells: Array = []    # {x, z, s, col: Color, n: float}
@@ -67,11 +76,10 @@ func _ready() -> void:
 	mm.mesh = box
 	mmi = MultiMeshInstance3D.new()
 	mmi.multimesh = mm
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.55
-	mat.metallic = 0.0
-	mmi.material_override = mat
+	_mat = ShaderMaterial.new()
+	_mat.shader = PULSE_SHADER
+	mmi.material_override = _mat
+	apply_pulse()
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
 	_grow_clears()
@@ -89,6 +97,24 @@ static func set_sink(v: float) -> void:
 func refresh() -> void:
 	if mmi != null:
 		_regen()
+
+## De dónde sale la onda de luz interna: la mesa que mira la cámara.
+func set_pulse_center(p: Vector3) -> void:
+	var c := Vector2(p.x, p.z)
+	if c.distance_squared_to(_center) < 0.0001:
+		return
+	_center = c
+	if _mat != null:
+		_mat.set_shader_parameter("center", c)
+
+## Reaplica las perillas de la luz interna (arranque y taller de desarrollo).
+func apply_pulse() -> void:
+	if _mat == null:
+		return
+	_mat.set_shader_parameter("energy", PULSE_ENERGY)
+	_mat.set_shader_parameter("period", PULSE_PERIOD)
+	_mat.set_shader_parameter("wave_speed", PULSE_SPEED)
+	_mat.set_shader_parameter("flash", PULSE_FLASH)
 
 ## Genera los cubos para la profundidad actual y deja el MultiMesh listo.
 func _regen() -> void:
