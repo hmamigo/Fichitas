@@ -58,6 +58,8 @@ static func all() -> Array:
 			func() -> float: return Cards.SUBJECT_H, func(v: float) -> void: Cards.SUBJECT_H = v),
 		_knob("layout", "Aire entre mesas apiladas", "TileLook.TABLE_GAP", 0.0, 2.5, 0.05,
 			func() -> float: return TileLook.TABLE_GAP, func(v: float) -> void: TileLook.TABLE_GAP = v),
+		_knob("layout", "Relieve de las letras de los rótulos", "Cards.LABEL_RAISE", 0.0, 4.0, 0.1,
+			func() -> float: return Cards.LABEL_RAISE, func(v: float) -> void: Cards.LABEL_RAISE = v),
 		_knob("layout", "Menú: alto del rótulo", "StationMenu.LABEL_H", 0.5, 1.6, 0.05,
 			func() -> float: return StationMenu.LABEL_H, func(v: float) -> void: StationMenu.LABEL_H = v),
 		_knob("layout", "Álbum: casilla de ficha", "StationAlbum.PITCH", 0.5, 1.5, 0.02,

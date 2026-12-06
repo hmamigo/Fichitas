@@ -72,19 +72,34 @@ const LABEL_ICON_RESERVED := 84.0   # ancho que quita el icono al texto
 const LABEL_BAR_H := 14         # barra de progreso
 const LABEL_LINE_H := 7         # línea de color (sin progreso)
 const LABEL_BAR_R := 8
+# Relieve falso de las letras de los rótulos: sombra desplazada + filete claro en el horneado.
+# No es geometría: el rótulo sigue siendo plano. 0 lo apaga. Ajustable en el taller (layout).
+static var LABEL_RAISE := 1.5
 
 static func theme() -> Theme:
 	if _th == null:
 		_th = UiTheme.build()
 	return _th
 
-static func _label(text: String, size: int, color: Color, title: bool = false) -> Label:
+static func _label(text: String, size: int, color: Color, title: bool = false, raise: float = 0.0) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	if title:
 		l.add_theme_font_override("font", UiTheme.title_font())
+	if raise > 0.0:
+		# Se hornea una vez: en reposo no cuesta nada y el rótulo sigue sin grosor.
+		var shadow: Color = color.darkened(0.62)
+		shadow.a = 0.42
+		var rim: Color = color.lerp(Color.WHITE, 0.82)
+		rim.a = 0.30
+		l.add_theme_color_override("font_shadow_color", shadow)
+		l.add_theme_constant_override("shadow_offset_x", maxi(1, roundi(raise)))
+		l.add_theme_constant_override("shadow_offset_y", maxi(1, roundi(raise)))
+		l.add_theme_constant_override("shadow_outline_size", 1)
+		l.add_theme_color_override("font_outline_color", rim)
+		l.add_theme_constant_override("outline_size", 1)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
@@ -307,13 +322,13 @@ static func label(d: Dictionary, w: int, h: int) -> Control:
 	# Los textos se encogen hasta caber (un tablero estrecho deja poco ancho)
 	var avail: float = float(w) - float(LABEL_PAD_X * 2) * sc - (LABEL_ICON_RESERVED * sc if has_icon else 0.0)
 	var tsize: int = UiTheme.fit_font_size(str(d["name"]), UiTheme.title_font(), int(LABEL_TITLE_MAX * sc), int(LABEL_TITLE_MIN * sc), avail)
-	var title := _label(str(d["name"]), tsize, ink, true)
+	var title := _label(str(d["name"]), tsize, ink, true, LABEL_RAISE)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	tv.add_child(title)
 	# El subtítulo va con el mismo `ink` que el título: sobre la mesa clara y con
 	# puntos, un gris aclarado se perdía (contraste < 3:1 en las cabeceras).
 	var ssize: int = UiTheme.fit_font_size(str(d.get("sub", "")), UiTheme.body_font(), int(LABEL_SUB_MAX * sc), int(LABEL_SUB_MIN * sc), avail)
-	var sub := _label(str(d.get("sub", "")), ssize, ink)
+	var sub := _label(str(d.get("sub", "")), ssize, ink, false, LABEL_RAISE * 0.6)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	tv.add_child(sub)
 	# Barra de abajo: de progreso si hay `frac`, y si no una línea de color
