@@ -5,7 +5,7 @@ extends RefCounted
 ## (`assets/shaders/backdrop.gdshader`) e iconos SVG de `assets/icons/` (copia de
 ## @icons, licencia MIT) teñidos al vuelo.
 
-const BODY := "res://fonts/nunito-700.woff2"
+const BODY := "res://fonts/nunito-variable.woff2"
 const TITLE := "res://fonts/baloo2-800.woff2"
 const ICONS := "res://assets/icons/"
 const EMOJI := "res://assets/emoji/"   # iconos a color (Noto Emoji): tienen prioridad sobre los SVG del mismo nombre
@@ -86,11 +86,29 @@ const T_BODY := 36   # botones y textos principales
 const T_SMALL := 30  # datos secundarios y avisos
 const T_TINY := 28   # pies de pantalla y notas
 
+static var _body_font: FontVariation
+static var _body_bold_font: FontVariation
+
 static func title_font() -> Font:
 	return load(TITLE)
 
+## Nunito es variable: en el archivo su peso por omisión es ExtraLight, así que hay que
+## pedir el peso explícitamente. 500 para el texto corriente y 700 para botones y énfasis.
+static func _nunito(weight: float) -> FontVariation:
+	var f := FontVariation.new()
+	f.base_font = load(BODY) as Font
+	f.set("variation_opentype", {2003265652: weight})   # 2003265652 = etiqueta OpenType `wght`
+	return f
+
 static func body_font() -> Font:
-	return load(BODY)
+	if _body_font == null:
+		_body_font = _nunito(500.0)
+	return _body_font
+
+static func body_bold_font() -> Font:
+	if _body_bold_font == null:
+		_body_bold_font = _nunito(700.0)
+	return _body_bold_font
 
 ## Tamaño de fuente (entre `min_size` y `max_size`) con el que `text` cabe en `avail` píxeles.
 ## Se mide con la fuente misma: el mínimo de un Label fuera del árbol aún no es fiable.
@@ -396,11 +414,12 @@ static func _button(th: Theme, type: String, base: Color, flat: ImageTexture, do
 	th.set_stylebox("disabled", type, _skin(flat, Color("c8d1e4"), 11, 13))
 	th.set_stylebox("focus", type, focus_box())
 	_colors(th, type, ink)
+	th.set_font("font", type, body_bold_font())
 	th.set_color("font_disabled_color", type, INK_SOFT)
 
 static func build() -> Theme:
 	var th := Theme.new()
-	th.default_font = load(BODY)
+	th.default_font = body_font()
 	th.default_font_size = T_BODY
 	var flat := button_skin(false)
 	var down := button_skin(true)

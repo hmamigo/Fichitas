@@ -52,6 +52,7 @@ Todo ocurre sobre el **mismo suelo de cubos de colores**. No se cambia de pantal
 - Todo elemento nuevo (menú, botón de volver, modo, materias, nivel completado, álbum, ayuda) debe parecer parte del mismo juego.
 - Lo que se toca y lo que no se ven distinto: **lo tocable es una loseta dorada con relieve** (`Plaque` en 3D, `_enamel_tile` en 2D); **lo que solo informa va plano**, sin filo dorado ni grosor (`FlatLabel` pintado sobre la mesa; en 2D no hay equivalente porque no debe haber títulos). Un rótulo nuevo que no se toca no debe parecer un botón. **Excepción**: las fichas de las parejas en "Nivel completado" son las del álbum (`AlbumTile`) aunque no se tocan; la única acción de esa mesa es el botón de seguir. **Segunda excepción**: las fichas de ejemplo de "Cómo jugar" (`StationHelp.demos`) también son `AlbumTile` y no se tocan: se animan solas en bucle (Memoria y Asociación, con los toques marcados por anillos; el recorrido muestra el paneo y el zoom) y solo corren mientras la mesa está visible.
 - **Patrón de tamaño de las losetas**: el ancho (`Cards.TILE_W`), la separación (`Cards.TILE_GAP`), los píxeles por unidad (`Cards.PX`) y las dos alturas (`Cards.ACTION_H` para menú y modo, `Cards.SUBJECT_H` para materias) viven en `cards.gd`; las estaciones las leen de ahí. Para cambiar el tamaño de un tipo de botón se toca una sola constante. La separación entre mesas apiladas (Materias y Álbum) también es una sola: `TileLook.TABLE_GAP` (el marco sobresale 0,225 por lado).
+- **Tipografía**: Baloo 2 800 para el logo y los títulos cortos (`UiTheme.TITLE`); cuerpo en Nunito variable (`UiTheme.BODY`) con peso 500 (`UiTheme.body_font()`) y peso 700 para botones y énfasis (`UiTheme.body_bold_font()`), fijados con `FontVariation`. El peso por omisión del archivo Nunito es ExtraLight: cargarlo sin peso explícito deja el texto casi invisible (pasó con el antiguo `nunito-700.woff2`). No bajar los textos horneados de ~24 px.
 - Los iconos de menús y materias son PNG a color de `assets/emoji/` (Noto Emoji); `UiTheme.icon()` los prefiere a los SVG de línea del mismo nombre.
 - El fondo de cubos se mezcla con la niebla del tablero (`FloorCubes.FADE`) y se aclara cerca de cada mesa: la mesa, las fichas y el texto mandan. Si un color de fondo compite con una loseta, bajar el fondo, no subir la loseta.
 
@@ -158,7 +159,7 @@ Fichitas/
 ├── tests/             pruebas sin ventana y capturas
 ├── packs/             paquetes oficiales: index.json + una carpeta por materia
 ├── assets/            iconos (SVG de línea en icons/, PNG a color en emoji/), icono del juego (icon/), shaders (fondo y efectos) y licencias de terceros
-├── fonts/             Nunito y Baloo 2 (OFL), empaquetadas en el juego
+├── fonts/             Nunito variable y Baloo 2 (OFL), empaquetadas en el juego
 ├── addons/godot_ai/   plugin de editor y ayudante de depuración (MCP); no es jugabilidad
 ├── tools/             utilidades del autor (make_icon.py y render_icon.gd regeneran el icono del juego; probe_escala.gd mide cómo crecen las listas y el suelo)
 ├── project.godot      Compatibility, 960×1707 vertical, escena principal
