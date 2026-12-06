@@ -772,6 +772,9 @@ func _update_cam() -> void:
 		warm.position = target + Vector3(0.0, WARM_HEIGHT, 0.0)
 		# Respiración muy leve: la lámpara late despacio, no parpadea.
 		warm.light_energy = WARM_ENERGY * light_scale * (1.0 + WARM_BREATH * sin(Time.get_ticks_msec() * 0.0007))
+	# La onda de luz interna del suelo sale de la mesa mirada (también durante los vuelos).
+	if floor_cubes != null:
+		floor_cubes.set_pulse_center(target)
 	cam.look_at(target, Vector3.UP)
 
 ## Límites del paneo (semiejes en X y Z) de la estación activa.
@@ -963,6 +966,8 @@ func apply_lighting() -> void:
 	env.ambient_light_energy = AMBIENT_ENERGY * light_scale
 	if warm != null:
 		warm.light_energy = WARM_ENERGY * light_scale
+	if floor_cubes != null:
+		floor_cubes.apply_pulse()
 	print("Luz x%.2f: luna %.2f, cálida %.2f, ambiental %.2f" % [
 		light_scale, sun.light_energy, warm.light_energy if warm != null else -1.0,
 		env.ambient_light_energy])

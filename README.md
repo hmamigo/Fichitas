@@ -50,7 +50,7 @@ La cámara no rota libremente: solo hace zoom y se desplaza. Todas las estacione
 
 ## Estilo visual
 
-- Estilo educativo, con colores vivos y aspecto de juguete de calidad, ahora de noche: el fondo y los cubos son azul oscuro, una luna fría dibuja las sombras y una lámpara cálida ilumina cada mesa; las chispas al acertar llevan halo. Las imágenes y los textos conservan brillo propio para seguir siendo legibles.
+- Estilo educativo, con colores vivos y aspecto de juguete de calidad, ahora de noche: el fondo y los cubos son azul oscuro, una luna fría dibuja las sombras y una lámpara cálida ilumina cada mesa; cada tanto una onda de luz sale de la mesa y enciende los cubos del suelo desde adentro, y las chispas al acertar llevan halo. Las imágenes y los textos conservan brillo propio para seguir siendo legibles.
 - Fichas cuadradas de esquinas redondeadas, como pines esmaltados, con bisel metálico fino en ambas caras.
 - Filo dorado, placas color crema y marco azul en el tablero. Esta misma estética se usa en el menú, el paso de modo, las materias, "Nivel completado", el álbum y la ayuda. Lo que se toca es una loseta dorada con relieve; los títulos y datos van planos sobre la mesa, y la barra superior solo lleva el botón de volver. El menú no tiene pie de texto: solo el logo, el título, el lema y los ajustes.
 - Cada grupo de materias tiene su mesa con el marco de su color, y los iconos son a color.
