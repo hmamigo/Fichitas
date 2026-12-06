@@ -56,6 +56,18 @@ func _run() -> void:
 	check(is_equal_approx(menu_tilt, subjects_tilt) and is_equal_approx(menu_tilt, mode_tilt) and is_equal_approx(menu_tilt, game_tilt), "todas las estaciones mantienen el mismo ángulo de cámara")
 	main.board.fly_to_station("menu", 0.0)
 	await process_frame
+	# El balanceo vive solo durante el vuelo: en reposo todas las estaciones mantienen `TILT`.
+	var tilt_at: Callable = func() -> float:
+		var off: Vector3 = main.board.cam.position - (main.board._pose_now()["target"] as Vector3)
+		return atan2(off.z, off.y)
+	var rest_tilt: float = tilt_at.call()
+	main.board._t = 0.5
+	main.board._update_cam()
+	var mid_tilt: float = tilt_at.call()
+	main.board._t = 1.0
+	main.board._update_cam()
+	check(mid_tilt > rest_tilt + 0.02 and is_equal_approx(tilt_at.call(), rest_tilt),
+		"el vuelo inclina la cámara a mitad de camino y vuelve al reposo")
 	var band: float = main.ui.menu_band_center()
 	check(band > 0.5 and band < 0.75, "la franja del menú queda entre la cabecera y los ajustes")
 	main.board.center_menu(band)

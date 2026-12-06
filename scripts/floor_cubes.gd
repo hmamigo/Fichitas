@@ -45,9 +45,9 @@ static var NEAR_PALE := 0.18   # junto a la mesa, un poco más pálidos (mandan 
 static var TALL_LIGHT := 0.22  # cuanto más alto, más claro: así la profundidad también se ve desde arriba
 # Luz interna: cada `PULSE_PERIOD` segundos una onda sale de la mesa mirada y recorre el suelo.
 # Se apaga con `PULSE_ENERGY = 0`. Ajustables en el taller (grupo Luz).
-static var PULSE_ENERGY := 0.45
-static var PULSE_PERIOD := 12.0
-static var PULSE_SPEED := 10.0
+static var PULSE_ENERGY := 0.25
+static var PULSE_PERIOD := 6.0
+static var PULSE_SPEED := 7.0
 static var PULSE_FLASH := 0.07
 const PULSE_SHADER := preload("res://assets/shaders/floor_cubes.gdshader")
 const SEED := 20261112
