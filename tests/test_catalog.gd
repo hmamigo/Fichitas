@@ -204,7 +204,7 @@ func _run() -> void:
 			if e["group"] == g["id"]:
 				themes += 1
 		check(themes <= Packs.MAX_THEMES, "materia %s: %d temas (máximo %d)" % [g["name"], themes, Packs.MAX_THEMES])
-		check(themes + 1 <= Packs.MAX_LIST, "materia %s: %d losetas con su recorrido (máximo %d)" % [g["name"], themes + 1, Packs.MAX_LIST])
+		check(themes + 2 <= Packs.MAX_LIST, "materia %s: %d losetas con su recorrido y repaso (máximo %d)" % [g["name"], themes + 2, Packs.MAX_LIST])
 
 	var orphans: String = ""
 	for d in DirAccess.get_directories_at(Packs.OFFICIAL_DIR):

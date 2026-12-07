@@ -91,6 +91,7 @@ godot --headless --path . --script res://tests/test_game.gd
 godot --headless --path . --script res://tests/test_rounds.gd
 godot --headless --path . --script res://tests/test_groups.gd
 godot --headless --path . --script res://tests/test_nav.gd
+godot --headless --path . --script res://tests/test_tours.gd
 godot --headless --path . --script res://tests/test_flow.gd
 godot --headless --path . --script res://tests/test_review.gd
 godot --headless --path . --script res://tests/test_packs.gd

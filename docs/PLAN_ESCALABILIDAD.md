@@ -1,6 +1,6 @@
 # Plan de escalabilidad: de 19 a unos 200 temas
 
-Estado: **propuesta aprobada en conversación (30 de noviembre de 2026)**. Objetivo declarado por el autor: unos **200 temas** en uno o dos años. Hechas hasta ahora: la sonda de medición (`tools/probe_escala.gd`), el test de contenido (F7a, `tests/test_catalog.gd`), el catálogo liviano con carga perezosa (F1), el registro de estaciones de `Board` (F2), la navegación por niveles (F3) y el Álbum jerárquico (F4). El resto (F5, F6, F7b y F8) está pendiente; para retomar, ver `docs/ENTREGA_2026-12-06.md`.
+Estado: **propuesta aprobada en conversación (30 de noviembre de 2026)**. Objetivo declarado por el autor: unos **200 temas** en uno o dos años. Hechas hasta ahora: la sonda de medición (`tools/probe_escala.gd`), el test de contenido (F7a, `tests/test_catalog.gd`), el catálogo liviano con carga perezosa (F1), el registro de estaciones de `Board` (F2), la navegación por niveles (F3), el Álbum jerárquico (F4) y los recorridos, el repaso por materia y "Continuar" (F5). El resto (F6, F7b y F8) está pendiente; para retomar, ver `docs/ENTREGA_2026-12-06.md`.
 
 Este documento sirve para retomar el trabajo en cualquier momento: explica por qué hay que reestructurar (con mediciones), cómo debe quedar el proyecto, en qué orden hacerlo, qué archivos se tocan en cada paso y cómo saber que cada paso salió bien. Las cifras marcadas como *estimación* o *propuesta* son juicio de diseño, no mediciones.
 
@@ -314,13 +314,15 @@ El cambio más visible y el más grande. Se probó con capturas de cada nivel (5
 - Medición (escritorio, sin GPU): el modelo anterior, todo en una mesa, tenía 368 fichas, 112 unidades de alto y 9 589 cubos; ×10 serían 3 680 fichas y 73 322 cubos. El modelo nuevo tiene 24 fichas y 9 unidades de alto en el paquete más largo, y el suelo no depende del catálogo.
 - Pendiente de este paso: probarlo en el móvil. El botón de volver de la mesa nombra la lista de destino y no el nivel anterior del recorrido; si confunde, se cambia el texto en `_open_album_pack`.
 
-### F5. Recorridos, repaso por materia y "Continuar"
+### F5. Recorridos, repaso por materia y "Continuar" (hecha)
 
 - `scripts/levels.gd`: `pick_group(packs, n)`, `due_pairs(packs, limit)` sobre un conjunto; `pick_general` filtra por `core`.
 - `scripts/progress.gd`: claves nuevas `grp` y `last` con valor por omisión en `defaults()` (aditivas).
 - `scripts/main.gd`: loseta "Recorrido de «X»" y "Repaso de «X»" en cada lista de materia; "Continuar" en el nivel 0.
 - Pruebas: `test_review` (repaso por conjunto), `test_flow` (recorrido de materia y su progreso), `test_nav` ("Continuar" aparece y lleva al modo).
 - Criterio: el progreso de materias existentes no cambia; una materia nueva tiene recorrido propio sin tocar el general.
+
+**Resultado de F5:** `Levels.pick_group()` y `Levels.group_steps()` (recorrido de una materia, con `Progress.data["grp"]`); `Levels.is_core()` (el recorrido general solo mezcla paquetes `core`; `core` por omisión es `unlock < 99`, y el catálogo lo expone en cada paquete); repaso por materia con el mismo `Levels.due_pairs()` sobre sus temas; `Progress.data["last"]` y la loseta "Continuar" en el nivel 0. `tests/test_tours.gd` cubre todo, incluido un guardado viejo sin las claves nuevas. Las listas de temas suman hasta dos losetas (recorrido y repaso): `test_catalog` ahora exige `temas + 2 <= MAX_LIST`. Pendiente: probarlo en el móvil.
 
 ### F6. Tamaño de la app y distribución
 

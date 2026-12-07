@@ -166,7 +166,9 @@ static func _load_pack(base: String, external: bool):
 		pairs.append({"id": pid, "a_path": base + str(p["a"]), "b_path": base + str(p["b"]),
 			"fact": p.get("fact", "")})
 		k += 1
-	return {"id": j["id"], "name": j.get("name", j["id"]), "unlock": int(j.get("unlock", 1)),
+	var unlock: int = int(j.get("unlock", 1))
+	return {"id": j["id"], "name": j.get("name", j["id"]), "unlock": unlock,
+		"core": bool(j.get("core", unlock < 99)),   # entra al recorrido general (por omisión, lo que tiene unlock < 99)
 		"category": valid_category(str(j.get("category", ""))), "group": str(j.get("group", "")),
 		"premium": bool(j.get("premium", false)) and not external,
 		"external": external, "pairs": pairs}

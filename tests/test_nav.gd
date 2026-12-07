@@ -78,7 +78,8 @@ func _run() -> void:
 	main._on_subject("grp:matematicas")
 	await create_timer(1.2).timeout
 	check(b.station == "themes" and main._nav == ["cat:exploradores", "grp:matematicas"] and main.ui.subjects_back_label.text == "Materias", "tocar una materia abre sus temas (botón Materias)")
-	check(b.theme_station.tiles.size() == 5, "Matemáticas tiene 5 temas (%d)" % b.theme_station.tiles.size())
+	var themes_n: int = b.theme_station.tiles.filter(func(t: Plaque) -> bool: return not t.key.begins_with(":")).size()   # sin el recorrido ni el repaso
+	check(themes_n == 5, "Matemáticas tiene 5 temas (%d)" % themes_n)
 	main._on_subject("mat")
 	await create_timer(1.3).timeout
 	check(main.state == main.S.MODE and main.cur_sid == "mat", "un tema abre el paso de modo")
@@ -126,9 +127,12 @@ func _run() -> void:
 			if str(id).begins_with("grp:"):
 				var g: Dictionary = Packs.group_by_id(main.groups, str(id).substr(4))
 				var gc: Array = main._group_cards(g)
-				worst_group = maxi(worst_group, _tiles(gc))
+				var sess: int = _ids(gc).filter(func(i) -> bool: return str(i).begins_with(":")).size()   # recorrido y repaso de la materia
+				worst_group = maxi(worst_group, _tiles(gc) - sess)
+				check(_tiles(gc) <= Packs.MAX_LIST, "materia %s: %d losetas (tope %d)" % [g["name"], _tiles(gc), Packs.MAX_LIST])
 				for pid in _ids(gc):
-					reached[pid] = true
+					if not str(pid).begins_with(":"):
+						reached[pid] = true
 			else:
 				reached[id] = true
 	check(worst_cat <= Packs.MAX_LIST, "materias de una categoría: como mucho %d losetas (tope %d)" % [worst_cat, Packs.MAX_LIST])

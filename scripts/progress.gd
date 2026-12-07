@@ -8,7 +8,8 @@ static var data: Dictionary = {}
 
 static func defaults() -> Dictionary:
 	return {"v": 1, "level": 1, "mode": "mem", "subj": {}, "mp": {}, "sr": {}, "owned": [],
-		"sound": true, "vib": true, "hint": false}
+		"sound": true, "vib": true, "hint": false,
+		"grp": {}, "last": {}}   # F5: nivel de cada recorrido por materia y la última sesión jugada
 
 static func load_data() -> void:
 	data = defaults()
@@ -28,6 +29,28 @@ static func level() -> int:
 
 static func subj_level(id: String) -> int:
 	return maxi(1, int((data["subj"] as Dictionary).get(id, 1)))
+
+## Nivel del recorrido de una materia con temas (clave `grp`, aditiva: un guardado viejo no la tiene).
+static func grp_level(gid: String) -> int:
+	return maxi(1, int((data.get("grp", {}) as Dictionary).get(gid, 1)))
+
+static func set_grp_level(gid: String, v: int) -> void:
+	if not (data.get("grp") is Dictionary):
+		data["grp"] = {}
+	(data["grp"] as Dictionary)[gid] = v
+
+## Última sesión de juego (para "Continuar"): {"sid": id de la sesión}. "" es el recorrido general,
+## así que `has_last()` dice si hay alguna guardada.
+static func has_last() -> bool:
+	var l = data.get("last", {})
+	return l is Dictionary and (l as Dictionary).has("sid")
+
+static func last_sid() -> String:
+	return str((data["last"] as Dictionary).get("sid", "")) if has_last() else ""
+
+static func set_last(sid: String) -> void:
+	data["last"] = {"sid": sid}
+	save()
 
 ## 0 nueva · 1 aprendiendo · 2 dominada
 static func stage(n: int) -> int:
@@ -72,4 +95,6 @@ static func reset() -> void:
 	data["subj"] = {}
 	data["mp"] = {}
 	data["sr"] = {}
+	data["grp"] = {}
+	data["last"] = {}
 	save()

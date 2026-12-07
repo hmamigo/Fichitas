@@ -3,6 +3,8 @@ extends Node
 
 enum S { MENU, SUBJECTS, MODE, GAME, WIN, ALBUM, HELP }
 const COMING := ["Historia", "Más materias"]
+const TOUR := ":tour:"             # id de sesión: recorrido de una materia con temas (":tour:<id de la materia>")
+const GROUP_REVIEW := ":review:"   # id de loseta: repaso de una materia (":review:<id de la materia>")
 ## Vibración de cada efecto: [duración en ms, amplitud de 0,0 a 1,0]. Menos de ~20 ms casi no
 ## se siente (el motor no alcanza a arrancar) y con amplitud -1 Android elige una suave. Se
 ## distinguen por el tacto: toque corto y suave, acierto firme, error largo y victoria larguísima.
@@ -28,6 +30,7 @@ var cur_sid: String = ""
 var cur_level: int = 1
 var cur_last: bool = false
 var cur_review: bool = false
+var cur_group: String = ""          # materia de la sesión actual: su recorrido o su repaso ("" = ninguna)
 var cur_pairs: Array = []
 var _pack_dialog: FileDialog
 # Sesión preparada para el paso "¿Cómo quieres jugar?".
@@ -84,6 +87,12 @@ func _remember_mode(m: String) -> void:
 func _on_subject(id: String) -> void:
 	if id == ":review":
 		_play_review()
+	elif id.begins_with(GROUP_REVIEW):
+		_play_review(id.substr(GROUP_REVIEW.length()))
+	elif id == ":continue":
+		_continue()
+	elif id.begins_with(TOUR):
+		_play(id)
 	elif id == ":import":
 		_pick_pack()
 	elif id == "":
@@ -240,8 +249,11 @@ func _level0_cards() -> Array:
 	var due: Array = Levels.due_pairs(packs)
 	var due_txt: String = ("%d por repasar" % due.size()) if not due.is_empty() else ""
 	# Cada cabecera abre una mesa nueva con su rótulo plano (no se toca) y el color de su marco
-	cards.append({"id": "hdr:todos", "header": true, "name": "Para todos", "sub": "Mezcla las materias abiertas",
+	cards.append({"id": "hdr:todos", "header": true, "name": "Para todos", "sub": "Continúa o mezcla las principales",
 		"icon": "juego", "color": "9cc8ff", "ink": "1f5fa8", "frame": "2f86d6"})
+	var cont: Dictionary = _continue_card()
+	if not cont.is_empty():
+		cards.append(cont)
 	cards.append({"id": "", "name": "Recorrido general", "icon": "brujula", "sub": "Nivel %d de %d" % [mini(Progress.level(), Levels.max_level()), Levels.max_level()], "sub2": "", "frac": float(mini(Progress.level(), Levels.max_level()) - 1) / float(Levels.max_level()), "sub3": due_txt, "color": Color("9cc8ff")})
 	if due.size() >= 3:  # el repaso necesita al menos tres parejas
 		cards.append({"id": ":review", "name": "Repaso", "icon": "cerebro", "sub": "%d parejas esperando" % due.size(),
@@ -296,9 +308,85 @@ func _group_cards(g: Dictionary) -> Array:
 	head["sub"] = _themes_text(kids.size())
 	head["icon"] = g["icon"]
 	var cards: Array = [head]
+	if not _album_mode:
+		cards.append_array(_group_session_cards(g, kids))
 	for p in kids:
 		cards.append(_pack_card(p))
 	return cards
+
+## Recorrido y repaso de una materia, arriba de sus temas. El recorrido mezcla los temas abiertos y
+## solo tiene sentido con dos o más; el repaso pide al menos tres parejas pendientes, como el global.
+func _group_session_cards(g: Dictionary, kids: Array) -> Array:
+	var out: Array = []
+	var open_kids: Array = kids.filter(func(p: Dictionary) -> bool: return Levels.is_open(p))
+	if open_kids.size() < 2:
+		return out
+	var steps: Array = Levels.group_steps(kids)
+	var due: int = Levels.due_pairs(kids).size()
+	var col: Color = _group_color(g, kids)
+	if not steps.is_empty():
+		var v: int = Progress.grp_level(str(g["id"]))
+		out.append({"id": TOUR + str(g["id"]), "name": "Recorrido de %s" % g["name"], "icon": "brujula",
+			"sub": "Completado" if v > steps.size() else "Nivel %d de %d" % [v, steps.size()],
+			"sub2": "Mezcla sus %d temas" % open_kids.size(),
+			"sub3": ("%d por repasar" % due) if due > 0 else "",
+			"frac": 1.0 if v > steps.size() else float(v - 1) / float(steps.size()),
+			"color": col})
+	if due >= 3:
+		out.append({"id": GROUP_REVIEW + str(g["id"]), "name": "Repaso de %s" % g["name"], "icon": "cerebro",
+			"sub": "%d parejas esperando" % due, "sub2": "De sus temas", "color": Color("ffce6b")})
+	return out
+
+## Color de una materia con temas: el suyo, o el del primer tema.
+func _group_color(g: Dictionary, kids: Array) -> Color:
+	if str(g.get("color", "")) != "":
+		return Color(str(g["color"]))
+	return UiTheme.pack_color(str(kids[0]["id"])) if not kids.is_empty() else Color("9cc8ff")
+
+## "Continuar": datos de la última sesión jugada si todavía hay algo que seguir, o {} si no.
+## {sid, name, icon, color, level, steps}; `sid` "" es el recorrido general.
+func _continue_info() -> Dictionary:
+	if not Progress.has_last():
+		return {}
+	var sid: String = Progress.last_sid()
+	if sid == "":
+		var top: int = Levels.max_level()
+		return {"sid": "", "name": "Recorrido general", "icon": "brujula", "color": Color("9cc8ff"),
+			"level": mini(Progress.level(), top), "steps": top}
+	if sid.begins_with(TOUR):
+		var g: Dictionary = Packs.group_by_id(groups, sid.substr(TOUR.length()))
+		if g.is_empty():
+			return {}
+		var kids: Array = Catalog.group_packs(packs, str(g["id"]))
+		var steps_g: Array = Levels.group_steps(kids)
+		var vg: int = Progress.grp_level(str(g["id"]))
+		if steps_g.is_empty() or vg > steps_g.size():
+			return {}   # completado: no hay nada que continuar
+		return {"sid": sid, "name": "Recorrido de %s" % g["name"], "icon": "brujula",
+			"color": _group_color(g, kids), "level": vg, "steps": steps_g.size()}
+	var p: Dictionary = _pack(sid)
+	if p.is_empty() or not Levels.is_open(p):
+		return {}
+	var steps_p: Array = Levels.steps_for(p)
+	var vp: int = Progress.subj_level(sid)
+	if steps_p.is_empty() or vp > steps_p.size():
+		return {}
+	return {"sid": sid, "name": p["name"], "icon": UiTheme.pack_icon(sid), "color": UiTheme.pack_color(sid),
+		"level": vp, "steps": steps_p.size()}
+
+func _continue_card() -> Dictionary:
+	var info: Dictionary = _continue_info()
+	if info.is_empty():
+		return {}
+	return {"id": ":continue", "name": "Continuar", "icon": info["icon"], "sub": info["name"],
+		"sub2": "Nivel %d de %d" % [info["level"], info["steps"]],
+		"frac": float(int(info["level"]) - 1) / float(maxi(int(info["steps"]), 1)), "color": info["color"]}
+
+## Toca "Continuar": prepara la última sesión (en su nivel actual) y va al paso de modo.
+func _continue() -> void:
+	var info: Dictionary = _continue_info()
+	if not info.is_empty():
+		_play(str(info["sid"]))
 
 ## Barra de una tarjeta: los niveles hechos al jugar, o las parejas dominadas en el álbum.
 func _frac(st: Dictionary) -> float:
@@ -338,7 +426,7 @@ func _group_card(g: Dictionary, kids: Array) -> Dictionary:
 		"sub2": "" if locked else "Dominadas %d de %d" % [int(st["dom"]), int(st["pairs"])],
 		"sub3": "" if _album_mode else (("%d por repasar" % int(st["due"])) if int(st["due"]) > 0 else ""),
 		"frac": _frac(st),
-		"color": Color(str(g["color"])) if str(g["color"]) != "" else UiTheme.pack_color(str(kids[0]["id"])),
+		"color": _group_color(g, kids),
 		"locked": locked, "info": "«%s» todavía no está disponible." % g["name"] if locked else ""}
 
 ## Tarjeta de un paquete (materia suelta o tema).
@@ -466,6 +554,7 @@ func _play(sid: String, origin: int = S.SUBJECTS) -> void:
 func _prepare(sid: String) -> bool:
 	cur_sid = sid
 	cur_review = false
+	cur_group = ""
 	var pairs: Array = []
 	var label: String = ""
 	var last_level: int = Levels.max_level()
@@ -473,6 +562,20 @@ func _prepare(sid: String) -> bool:
 		cur_level = clampi(Progress.level(), 1, Levels.max_level())
 		pairs = Levels.pick_general(packs, cur_level)
 		label = "Nivel %d" % cur_level
+	elif sid.begins_with(TOUR):
+		var g: Dictionary = Packs.group_by_id(groups, sid.substr(TOUR.length()))
+		if g.is_empty():
+			return false
+		var kids: Array = Catalog.group_packs(packs, str(g["id"]))
+		var steps_g: Array = Levels.group_steps(kids)
+		if steps_g.is_empty():
+			return false
+		last_level = steps_g.size()
+		var vg: int = Progress.grp_level(str(g["id"]))
+		cur_level = 1 if vg > steps_g.size() else vg
+		pairs = Levels.pick_group(kids, cur_level)
+		cur_group = str(g["id"])
+		label = "%s · Nivel %d" % [g["name"], cur_level]
 	else:
 		var p: Dictionary = _pack(sid)
 		if p.is_empty():
@@ -501,15 +604,45 @@ func _session_look() -> Dictionary:
 		return {"icon": "cerebro", "color": Color("ffce6b")}
 	if cur_sid == "":
 		return {"icon": "brujula", "color": Color("9cc8ff")}
+	if _is_tour():
+		var g: Dictionary = Packs.group_by_id(groups, cur_group)
+		return {"icon": "brujula", "color": _group_color(g, Catalog.group_packs(packs, cur_group))}
 	return {"icon": UiTheme.pack_icon(cur_sid), "color": UiTheme.pack_color(cur_sid)}
 
 ## Nombre de la sesión actual: la materia, el recorrido general o el repaso.
 func _session_name() -> String:
 	if cur_review:
-		return "Repaso"
+		return "Repaso" if cur_group == "" else "Repaso de %s" % _group_name()
 	if cur_sid == "":
 		return "Recorrido general"
+	if _is_tour():
+		return "Recorrido de %s" % _group_name()
 	return str(_pack(cur_sid)["name"])
+
+func _is_tour() -> bool:
+	return cur_sid.begins_with(TOUR)
+
+func _group_name() -> String:
+	return str(Packs.group_by_id(groups, cur_group).get("name", ""))
+
+## Nombre de lo que se está recorriendo (la materia o el tema), para los mensajes de la victoria.
+func _subject_name() -> String:
+	return _group_name() if _is_tour() else str(_pack(cur_sid)["name"])
+
+## Niveles de la sesión actual: los de su materia con temas o los de su paquete.
+func _steps_now() -> Array:
+	if _is_tour():
+		return Levels.group_steps(Catalog.group_packs(packs, cur_group))
+	return Levels.steps_for(_pack(cur_sid))
+
+## Guarda el nivel de la sesión actual donde corresponde: general, recorrido de materia o paquete.
+func _store_level(v: int) -> void:
+	if cur_sid == "":
+		Progress.data["level"] = v
+	elif _is_tour():
+		Progress.set_grp_level(cur_group, v)
+	else:
+		(Progress.data["subj"] as Dictionary)[cur_sid] = v
 
 ## Rótulo plano que va sobre una mesa: lo que antes decía la barra superior 2D.
 func _title_data(name: String, sub: String) -> Dictionary:
@@ -520,10 +653,8 @@ func _title_data(name: String, sub: String) -> Dictionary:
 ## Detalle de la sesión que se muestra en el rótulo del paso de modo.
 func _pending_detail() -> String:
 	if cur_review:
-		return "Repaso · %d parejas" % _pending_pairs.size()
-	if cur_sid == "":
-		return "Recorrido general · Nivel %d" % cur_level
-	return "%s · Nivel %d" % [_pack(cur_sid)["name"], cur_level]
+		return "%s · %d parejas" % [_session_name(), _pending_pairs.size()]
+	return "%s · Nivel %d" % [_session_name(), cur_level]
 
 ## Estación del modo: la cámara se detiene sobre las dos losetas y espera la elección.
 func _go_mode(origin: int) -> void:
@@ -543,9 +674,12 @@ func _on_mode_chosen(m: String) -> void:
 	_remember_mode(m)
 	_start(_pending_pairs, _pending_label)
 
-## Repaso: hasta 10 parejas pendientes de todas las materias abiertas, en una sola sesión.
-func _play_review() -> void:
-	var due: Array = Levels.due_pairs(packs)
+## Repaso: hasta 10 parejas pendientes, en una sola sesión. Sin `gid`, de todas las materias
+## abiertas; con él, solo de los temas de esa materia.
+func _play_review(gid: String = "") -> void:
+	if gid != "" and Packs.group_by_id(groups, gid).is_empty():
+		return
+	var due: Array = Levels.due_pairs(packs if gid == "" else Catalog.group_packs(packs, gid))
 	if due.size() < 3:
 		return
 	var chosen: Array = Packs.hydrate(due.slice(0, mini(10, due.size())))
@@ -555,6 +689,7 @@ func _play_review() -> void:
 	Packs.release(cur_pairs)
 	cur_review = true
 	cur_sid = ""
+	cur_group = gid
 	cur_level = 0
 	cur_last = true
 	_pending_pairs = chosen
@@ -563,6 +698,8 @@ func _play_review() -> void:
 
 func _start(pairs: Array, label: String) -> void:
 	cur_pairs = pairs
+	if not cur_review:
+		Progress.set_last(cur_sid)   # para "Continuar" en el nivel 0
 	var from_win: bool = state == S.WIN
 	state = S.GAME
 	board.mode = str(Progress.data["mode"])
@@ -589,12 +726,11 @@ func _on_won() -> void:
 		btn_sub = "Elige una asignatura"
 	else:
 		if cur_sid != "" and cur_last:
-			var steps: Array = Levels.steps_for(_pack(cur_sid))
-			(Progress.data["subj"] as Dictionary)[cur_sid] = steps.size() + 1
+			_store_level(_steps_now().size() + 1)
 			Progress.save()
 		msg = "Has emparejado %d parejas." % cur_pairs.size()
 		if cur_last:
-			msg = "Has completado todos los niveles de %s. ¡Gran trabajo!" % _pack(cur_sid)["name"] if cur_sid != "" else "Has recorrido todas las colecciones disponibles. ¡Gran trabajo!"
+			msg = ("Has completado todos los niveles de %s. ¡Gran trabajo!" % _subject_name()) if cur_sid != "" else "Has recorrido todas las colecciones disponibles. ¡Gran trabajo!"
 		btn = "Siguiente nivel"
 		btn_sub = "Nivel %d" % (cur_level + 1)
 		if cur_last:
@@ -631,10 +767,7 @@ func _on_next() -> void:
 		else:
 			_go_menu()
 		return
-	if cur_sid == "":
-		Progress.data["level"] = cur_level + 1
-	else:
-		(Progress.data["subj"] as Dictionary)[cur_sid] = cur_level + 1
+	_store_level(cur_level + 1)
 	Progress.save()
 	# Siguiente nivel: se conserva el modo elegido, sin volver al paso de modo.
 	if not _prepare(cur_sid):

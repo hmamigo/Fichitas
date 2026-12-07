@@ -93,7 +93,7 @@ func _run() -> void:
 	check(b.station == "themes" and b.theme_station.visible and not b.subject_station.visible, "la cámara pasa a la mesa de los temas y la de materias se oculta al llegar")
 	check(b.theme_station.position.x > b.subject_station.position.x and b.theme_station.position.x < b.mode_station.position.x, "los temas quedan a la derecha de las materias y a la izquierda del modo")
 	check(b.cam.global_position.x > b.subject_station.position.x + 3.0, "la cámara se movió hacia la derecha")
-	var tiles_in: Array = _keys(b.theme_station)
+	var tiles_in: Array = _keys(b.theme_station).filter(func(k) -> bool: return not str(k).begins_with(":"))   # sin el recorrido de la materia
 	check(tiles_in.size() == 2 and tiles_in.has("ing") and tiles_in.has("geo"), "la mesa de temas muestra solo sus temas %s" % str(tiles_in))
 	check(main.state == main.S.SUBJECTS and main.ui.subjects_back_label.text == "Materias", "el botón de volver dice Materias")
 	check(b.cam_z < 1.5, "la lista de temas empieza por arriba")
@@ -104,7 +104,7 @@ func _run() -> void:
 	check(main.state == main.S.MODE, "un tema se juega como cualquier materia (paso de modo)")
 	main._on_back()
 	await create_timer(0.8).timeout
-	check(main.state == main.S.SUBJECTS and main._nav == ["cat:exploradores", "grp:gt"] and b.station == "themes" and b.theme_station.tiles.size() == 2, "volver del modo deja la mesa de temas")
+	check(main.state == main.S.SUBJECTS and main._nav == ["cat:exploradores", "grp:gt"] and b.station == "themes" and _keys(b.theme_station).filter(func(k) -> bool: return not str(k).begins_with(":")).size() == 2, "volver del modo deja la mesa de temas")
 
 	main._on_back()
 	await create_timer(1.1).timeout   # el vuelo de regreso a la izquierda

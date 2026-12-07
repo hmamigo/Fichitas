@@ -6,6 +6,8 @@ extends RefCounted
 const PAIRS: Array[int] = [3, 4, 5, 6, 6, 8, 8, 10, 10, 12, 12, 14, 14, 16, 16, 18, 18, 20, 20, 24]
 const DUE_SHARE := 0.6   # máximo de parejas pendientes por nivel
 
+const NO_UNLOCK := 99    # `unlock` de los paquetes que no entran al recorrido general
+
 const ROUND_PAIRS := 6   # parejas máximas por ronda (12 fichas = 6 filas de 2)
 
 ## Reparte `n` parejas en rondas de como mucho `max_per`, lo más parejas posible:
@@ -71,12 +73,16 @@ static func choose(pool: Array, want: int, forced: Array = []) -> Array:
 	picked.shuffle()
 	return picked
 
-## Recorrido general: paquetes desbloqueados hasta el nivel n; siempre incluye una pareja del más reciente.
+## ¿Entra al recorrido general? Sin `core` explícito, vale lo que valía `unlock`: menos de 99.
+static func is_core(pack: Dictionary) -> bool:
+	return bool(pack.get("core", int(pack.get("unlock", NO_UNLOCK)) < NO_UNLOCK))
+
+## Recorrido general: paquetes `core` desbloqueados hasta el nivel n; siempre incluye una pareja del más reciente.
 static func pick_general(packs: Array, n: int) -> Array:
 	var top: int = 0
 	var act: Array = []
 	for p in packs:
-		if int(p["unlock"]) <= n and is_open(p):
+		if is_core(p) and int(p["unlock"]) <= n and is_open(p):
 			act.append(p)
 			top = maxi(top, int(p["unlock"]))
 	var pool: Array = []
@@ -92,12 +98,38 @@ static func pick_general(packs: Array, n: int) -> Array:
 	var want: int = mini(PAIRS[clampi(n, 1, PAIRS.size()) - 1], pool.size())
 	return choose(pool, want, [first])
 
+## Niveles del recorrido de una materia con temas: los de PAIRS que caben en todas sus parejas
+## (de los temas abiertos), sin repetir.
+static func group_steps(packs: Array) -> Array:
+	var total: int = 0
+	for p in packs:
+		if is_open(p):
+			total += (p["pairs"] as Array).size()
+	var out: Array = []
+	for n in PAIRS:
+		if n <= total and not out.has(n):
+			out.append(n)
+	return out
+
+## Recorrido de una materia: mezcla las parejas de sus temas abiertos, con la misma progresión de
+## tamaños (y el mismo repaso espaciado) que una materia suelta. `packs` son los temas de la materia.
+static func pick_group(packs: Array, n: int) -> Array:
+	var steps: Array = group_steps(packs)
+	if steps.is_empty():
+		return []
+	var pool: Array = []
+	for p in packs:
+		if is_open(p):
+			pool.append_array(p["pairs"])
+	return choose(pool, int(steps[clampi(n, 1, steps.size()) - 1]))
+
 static func pick_subject(pack: Dictionary, n: int) -> Array:
 	var steps: Array = steps_for(pack)
 	var want: int = int(steps[clampi(n, 1, steps.size()) - 1])
 	return choose(pack["pairs"], want)
 
-## Parejas pendientes de repaso de todas las materias abiertas, las más atrasadas primero.
+## Parejas pendientes de repaso de los paquetes dados (todo el catálogo, o los temas de una materia),
+## las más atrasadas primero.
 static func due_pairs(packs: Array, limit: int = 0) -> Array:
 	var out: Array = []
 	for p in packs:

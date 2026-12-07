@@ -209,7 +209,7 @@ func _run() -> void:
 	print("Materias (asociación)")
 	main._go_subjects()
 	var keys_cat: Array = main.board.cat_station.tiles.map(func(t: Plaque) -> String: return t.key)
-	check(main.state == main.S.SUBJECTS and main.ui.subjects.visible and keys_cat == ["", "cat:peques", "cat:exploradores", "cat:nerds", ":import", "coming:Historia", "coming:Más materias"], "el nivel 0 de materias: recorrido general, las tres categorías, cargar paquete y próximamente (los rótulos de grupo son planos y no cuentan) %s" % str(keys_cat))
+	check(main.state == main.S.SUBJECTS and main.ui.subjects.visible and keys_cat == [":continue", "", "cat:peques", "cat:exploradores", "cat:nerds", ":import", "coming:Historia", "coming:Más materias"], "el nivel 0 de materias: continuar (ya se jugó el recorrido general), recorrido general, las tres categorías, cargar paquete y próximamente (los rótulos de grupo son planos y no cuentan) %s" % str(keys_cat))
 	check(main.board.menu_station.visible and main.board.cat_station.visible, "las mesas de origen y destino se ven durante el vuelo")
 	await create_timer(1.1).timeout
 	check(not main.board.menu_station.visible and main.board.cat_station.visible and not main.board.subject_station.visible, "al llegar solo queda visible la mesa activa")
