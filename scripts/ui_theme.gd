@@ -437,11 +437,12 @@ static func build() -> Theme:
 	th.set_type_variation("Pill", "Button")
 	var soft := PILL_BG
 	var line := PILL_LINE
-	th.set_stylebox("normal", "Pill", box(soft, line, 5, 10, 10, 30))
-	th.set_stylebox("hover", "Pill", box(soft.lightened(0.35), line, 5, 10, 10, 30))
-	th.set_stylebox("pressed", "Pill", box(BLUE_DARK, Color("173d78"), 4, 12, 10, 30))
-	th.set_stylebox("hover_pressed", "Pill", box(BLUE_DARK.lightened(0.08), Color("173d78"), 4, 12, 10, 30))
-	th.set_stylebox("disabled", "Pill", box(Color("eef1f7"), Color("d5dbe8"), 3, 10, 10, 30))
+	th.set_stylebox("normal", "Pill", box(soft, line, 7, 11, 11, 30, 0, 12, 0.22))
+	th.set_stylebox("hover", "Pill", box(soft.lightened(0.35), line, 7, 11, 11, 30, 0, 12, 0.22))
+	# Al pulsar, texto e icono bajan 7 px dentro de la misma pastilla (el rectángulo táctil no se mueve).
+	th.set_stylebox("pressed", "Pill", box(BLUE_DARK, Color("173d78"), 3, 18, 6, 30, 0, 5, 0.22))
+	th.set_stylebox("hover_pressed", "Pill", box(BLUE_DARK.lightened(0.08), Color("173d78"), 3, 18, 6, 30, 0, 5, 0.22))
+	th.set_stylebox("disabled", "Pill", box(Color("eef1f7"), Color("d5dbe8"), 4, 11, 11, 30, 0, 8, 0.14))
 	th.set_stylebox("focus", "Pill", focus_box())
 	_colors(th, "Pill", INK)
 	th.set_color("font_pressed_color", "Pill", Color.WHITE)

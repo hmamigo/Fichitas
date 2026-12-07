@@ -177,5 +177,16 @@ func _run() -> void:
 		"la lámpara se desvía hacia la ficha tocada")
 	await create_timer(2.5).timeout
 	check(b._warm_offset.length() < 0.03, "la lámpara vuelve al centro")
+	print("Losetas del mundo")
+	var pl := Plaque.new()
+	root.add_child(pl)
+	pl.setup(Vector2(4.5, 1.4), "test")
+	await process_frame
+	pl.press()
+	await create_timer(0.09).timeout
+	check(pl.position.y < Plaque.REST, "la loseta baja por debajo del reposo al pulsar")
+	await create_timer(0.35).timeout
+	check(is_equal_approx(pl.position.y, Plaque.REST), "la loseta vuelve al reposo")
+	pl.queue_free()
 	print("Resultado: %s" % ("TODO OK" if fails == 0 else "%d fallos" % fails))
 	quit(0 if fails == 0 else 1)

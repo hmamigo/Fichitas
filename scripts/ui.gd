@@ -8,6 +8,16 @@ signal sound_toggled(on: bool)
 signal vib_toggled(on: bool)
 signal sfx(name: String)
 
+# Objetivos táctiles y relieve de los botones 2D (píxeles lógicos del lienzo de 960; ver AGENTS.md).
+const BACK_H := 112       # antes 104
+const TOGGLE_H := 104     # antes 92
+# Ficha esmaltada: filo inferior más grueso y sombra más larga para que se lea el volumen.
+const ENAMEL_BOTTOM := 16  # antes 14
+const ENAMEL_SHADOW := 26  # antes 22
+const ENAMEL_RADIUS := 30  # antes 26
+const ENAMEL_PAD := 9      # antes 7
+const ENAMEL_PRESS_DROP := 14  # bajada visual de la cara al pulsar (px lógicos)
+
 var hud_bar: Control
 var hud_back_button: Button   # el botón, no la franja entera: solo él bloquea toques del tablero
 var menu: Control
@@ -196,7 +206,7 @@ func _toggle(text: String, icon_on: String, icon_off: String, parent: Control) -
 	b.text = text
 	b.toggle_mode = true
 	b.theme_type_variation = "Pill"
-	b.custom_minimum_size = Vector2(0, 92)
+	b.custom_minimum_size = Vector2(0, TOGGLE_H)
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.add_theme_constant_override("h_separation", 10)
 	b.add_theme_font_size_override("font_size", UiTheme.T_SMALL)
@@ -247,15 +257,27 @@ func _juice(b: Button) -> void:
 	b.button_down.connect(func() -> void: _juice_scale(b, 0.97, 0.08))
 	b.button_up.connect(func() -> void: _juice_scale(b, 1.0, 0.14))
 
+## `get_meta` con valor por defecto: Godot 4.7 avisa si la clave no existe, aunque se pase default.
+static func _meta_or(node: Object, key: String, fallback: Variant = null) -> Variant:
+	return node.get_meta(key) if node.has_meta(key) else fallback
+
 ## Hunde o suelta una ficha 2D: cambia el relieve sin mover el nodo de su sitio.
 func _tile_press(tile: Control, down: bool) -> void:
-	var box: Variant = tile.get_meta("press_down" if down else "press_up", null)
+	var box: Variant = _meta_or(tile, "press_down" if down else "press_up")
 	if box is StyleBoxFlat:
 		tile.add_theme_stylebox_override("panel", box)
-	var face: Control = tile.get_meta("press_face", null)
-	var fbox: Variant = tile.get_meta("face_down" if down else "face_up", null)
+	var face: Control = _meta_or(tile, "press_face")
+	var fbox: Variant = _meta_or(tile, "face_down" if down else "face_up")
 	if face != null and fbox is StyleBoxFlat:
 		face.add_theme_stylebox_override("panel", fbox)
+		# La cara baja dentro del aro dorado; el nodo táctil (`tile`) no se mueve.
+		var old: Variant = _meta_or(face, "press_tween")
+		if old is Tween and (old as Tween).is_valid():
+			(old as Tween).kill()
+		var tw := face.create_tween()
+		tw.tween_property(face, "position:y", float(ENAMEL_PRESS_DROP) if down else 0.0,
+			0.09 if down else 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		face.set_meta("press_tween", tw)
 
 func _juice_scale(b: Control, s: float, secs: float) -> void:
 	var old: Variant = null
@@ -269,7 +291,7 @@ func _juice_scale(b: Control, s: float, secs: float) -> void:
 
 ## Ficha esmaltada: filo dorado, borde inferior grueso y cara de color. Devuelve el
 ## aro; el contenido va dentro de `get_child(0)` (la cara).
-func _enamel_tile(min_size: Vector2, face_col: Color, pad_h: int = 0, radius: int = 26) -> PanelContainer:
+func _enamel_tile(min_size: Vector2, face_col: Color, pad_h: int = 0, radius: int = ENAMEL_RADIUS) -> PanelContainer:
 	var rim := PanelContainer.new()
 	rim.custom_minimum_size = min_size
 	rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -277,32 +299,32 @@ func _enamel_tile(min_size: Vector2, face_col: Color, pad_h: int = 0, radius: in
 	rs.bg_color = Color("f0b232")
 	rs.set_corner_radius_all(radius)
 	rs.border_color = Color("a8690f")
-	rs.border_width_bottom = 9
-	rs.set_content_margin_all(7)
+	rs.border_width_bottom = ENAMEL_BOTTOM
+	rs.set_content_margin_all(ENAMEL_PAD)
 	rs.shadow_color = Color(0.08, 0.16, 0.34, 0.30)
-	rs.shadow_size = 12
-	rs.shadow_offset = Vector2(0, 8)
+	rs.shadow_size = ENAMEL_SHADOW
+	rs.shadow_offset = Vector2(0, float(ENAMEL_SHADOW) * 0.6)
 	rim.add_theme_stylebox_override("panel", rs)
 	# Estado pulsado: el filo inferior se achata y la sombra se acorta. Los márgenes del
 	# aro no cambian, así el rectángulo táctil queda quieto; el contenido baja con la cara.
 	var down := rs.duplicate() as StyleBoxFlat
-	down.border_width_bottom = 3
-	down.shadow_size = 5
-	down.shadow_offset = Vector2(0, 3)
+	down.border_width_bottom = maxi(ENAMEL_BOTTOM / 3, 3)
+	down.shadow_size = maxi(ENAMEL_SHADOW / 3, 4)
+	down.shadow_offset = Vector2(0, float(ENAMEL_SHADOW) * 0.2)
 	rim.set_meta("press_up", rs)
 	rim.set_meta("press_down", down)
 	var face := PanelContainer.new()
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var fs := StyleBoxFlat.new()
 	fs.bg_color = face_col
-	fs.set_corner_radius_all(radius - 7)
+	fs.set_corner_radius_all(radius - ENAMEL_PAD)
 	fs.border_color = face_col.lightened(0.55)
-	fs.set_border_width_all(3)
+	fs.set_border_width_all(4)
 	fs.content_margin_left = pad_h
 	fs.content_margin_right = pad_h
 	face.add_theme_stylebox_override("panel", fs)
 	var fdown := fs.duplicate() as StyleBoxFlat
-	fdown.content_margin_top = fs.content_margin_top + 3
+	fdown.content_margin_top = fs.content_margin_top + 6
 	rim.set_meta("press_face", face)
 	rim.set_meta("face_up", fs)
 	rim.set_meta("face_down", fdown)
@@ -312,7 +334,7 @@ func _enamel_tile(min_size: Vector2, face_col: Color, pad_h: int = 0, radius: in
 
 ## Botón de volver: ficha esmaltada con un botón transparente encima que cubre toda la ficha.
 func _back_tile(text: String, out_button: Array) -> Control:
-	var back_tile := _enamel_tile(Vector2(0, 104), Color("dfeaff"), 16)
+	var back_tile := _enamel_tile(Vector2(0, BACK_H), Color("dfeaff"), 16)
 	var bface := back_tile.get_child(0) as Control
 	var brow := HBoxContainer.new()
 	brow.alignment = BoxContainer.ALIGNMENT_CENTER

@@ -4,13 +4,13 @@ extends Node3D
 ## No lleva botón: el toque lo resuelve `Pick3D` sobre el plano de la mesa.
 
 const REST := 0.06      # altura de reposo (flota sobre la losa, como las fichas)
-const PRESS_Y := 0.14   # altura al pulsar
 const SEL_Y := 0.12     # altura de la loseta elegida (modo activo)
 const SEL_SCALE := 1.05 # la elegida se ve un poco más grande
-const THICK := 0.11
-const HY := THICK * 0.5
-const RIM := 0.05       # filo dorado alrededor de la cara
-const FACE_R := 0.03    # radio de la cara (coincide con el de la tarjeta)
+const FACE_R := 0.04    # radio de la cara (coincide con el de la tarjeta)
+# Volumen de la loseta: `static var` para poder afinarlo en el taller de desarrollo.
+static var PRESS_Y := 0.00   # altura al pulsar: baja hasta el plano de la mesa (antes 0,02)
+static var THICK := 0.18     # grosor del cuerpo dorado (antes 0,15)
+static var RIM := 0.075      # filo dorado alrededor de la cara (antes 0,065)
 
 var size := Vector2.ONE
 var key := ""
@@ -34,8 +34,9 @@ func setup(s: Vector2, k: String = "", inf: String = "") -> void:
 	position.y = REST
 	var hx: float = size.x * 0.5
 	var hz: float = size.y * 0.5
+	var hy: float = THICK * 0.5
 	_body = MeshInstance3D.new()
-	_body.mesh = TileMesh.slab(hx, hz, 0.14, THICK, 0.022, 3, 5)
+	_body.mesh = TileMesh.slab(hx, hz, 0.14, THICK, 0.04, 3, 5)
 	_gold = TileLook.gold_material()
 	_gold_sel = TileLook.gold_material()
 	_gold_sel.albedo_color = Color("ffe28f")
@@ -49,7 +50,7 @@ func setup(s: Vector2, k: String = "", inf: String = "") -> void:
 	_face_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	_face_mat.albedo_color = Color("fffdf7")
 	_face = MeshInstance3D.new()
-	_face.mesh = TileMesh.face_rect(hx - RIM, hz - RIM, HY + 0.002, true, FACE_R, 5)
+	_face.mesh = TileMesh.face_rect(hx - RIM, hz - RIM, hy + 0.002, true, FACE_R, 5)
 	_face.material_override = _face_mat
 	_face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_face)
@@ -63,7 +64,7 @@ func setup(s: Vector2, k: String = "", inf: String = "") -> void:
 	gm.emission = Color("ffb52e")
 	gm.emission_energy_multiplier = 1.1
 	_glow.material_override = gm
-	_glow.position.y = -HY - 0.012
+	_glow.position.y = -hy - 0.012
 	_glow.visible = false
 	_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_glow)
@@ -90,24 +91,24 @@ func pop_in(delay: float) -> void:
 	tw.tween_interval(delay)
 	tw.tween_property(self, "scale", to, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
-## Rebote al tocar: sube y vuelve a su altura (la elegida o la de reposo).
+## Rebote al tocar: baja por un instante y vuelve a su altura (la elegida o la de reposo).
 func press() -> void:
 	TileLook.sheen(self, _face_mat)
 	TileLook.rim(self, _body.material_override as StandardMaterial3D)
 	if _tw != null:
 		_tw.kill()
 	var rest_y: float = SEL_Y if selected else REST
-	var up: float = maxf(PRESS_Y, rest_y + 0.05)
+	var down_y: float = minf(PRESS_Y, rest_y - 0.01)
 	var shr: float = SEL_SCALE if selected else 1.0
 	_tw = create_tween()
 	_tw.set_parallel(true)
-	# Sube y se comprime un poco: el gesto se lee como una pulsación, no como un salto.
-	_tw.tween_property(self, "position:y", up, 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_tw.tween_property(self, "scale", Vector3.ONE * shr * 0.97, 0.07) \
+	# Baja y se comprime un poco: el gesto se lee como una pulsación, no como un salto.
+	_tw.tween_property(self, "position:y", down_y, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_tw.tween_property(self, "scale", Vector3.ONE * shr * 0.94, 0.06) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_tw.chain().tween_property(self, "position:y", rest_y, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tw.chain().tween_property(self, "position:y", rest_y, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	# Repone también la escala: al tocar un modo, `set_selected` acaba de empezarla
-	_tw.parallel().tween_property(self, "scale", Vector3.ONE * shr, 0.20).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tw.parallel().tween_property(self, "scale", Vector3.ONE * shr, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 ## Marca la loseta como elegida (modo activo): se levanta y asoma la lámina dorada.
 func set_selected(on: bool, instant: bool = false) -> void:

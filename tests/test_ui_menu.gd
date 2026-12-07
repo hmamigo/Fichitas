@@ -23,9 +23,9 @@ func _run() -> void:
 	ui.vib_btn.button_pressed = true
 	check(ui.vib_btn.text == "Vibración: sí", "la etiqueta de vibración se actualiza al activarla")
 	# Calidad táctil: tamaño cómodo, relieve al pulsar y estado deshabilitado definido.
-	check(ui.hud_back_button.get_parent().custom_minimum_size.y >= 104,
+	check(ui.hud_back_button.get_parent().custom_minimum_size.y >= 112,
 		"el botón de volver tiene un objetivo táctil cómodo")
-	check(ui.sound_btn.custom_minimum_size.y >= 92,
+	check(ui.sound_btn.custom_minimum_size.y >= 104,
 		"los ajustes tienen un objetivo táctil cómodo")
 	var back_tile: Control = ui.hud_back_button.get_parent()
 	var up_box := back_tile.get_theme_stylebox("panel") as StyleBoxFlat
@@ -34,8 +34,14 @@ func _run() -> void:
 	var down_box := back_tile.get_theme_stylebox("panel") as StyleBoxFlat
 	check(up_box != null and down_box != null and down_box.border_width_bottom < up_box.border_width_bottom,
 		"el botón de volver se hunde al pulsar")
+	check(up_box != null and down_box != null and down_box.shadow_size < up_box.shadow_size,
+		"la sombra del botón se acorta al pulsar")
+	await create_timer(0.09).timeout
+	var face: Control = back_tile.get_child(0)
+	check(face.position.y > 0.5, "la cara del botón baja al pulsar")
 	ui.hud_back_button.button_up.emit()
-	await process_frame
+	await create_timer(0.16).timeout
+	check(is_zero_approx(face.position.y), "la cara del botón vuelve al soltar")
 	check(back_tile.get_theme_stylebox("panel") == up_box, "el botón de volver recupera el relieve al soltar")
 	var pill_disabled := ui.sound_btn.get_theme_stylebox("disabled")
 	check(pill_disabled != null and not (pill_disabled is StyleBoxEmpty),
