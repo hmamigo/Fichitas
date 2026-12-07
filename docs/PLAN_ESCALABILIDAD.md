@@ -361,10 +361,23 @@ Solo si, aun con listas acotadas, el presupuesto del suelo se rompe (por ejemplo
 
 ### 6.3 Puerta de decisión
 
-1. **Medir sobre un AAB de verdad.** Exportar un AAB (el formato que exige Google Play) y medir con `bundletool get-size total --bundle=<archivo>.aab`, que da el tamaño de descarga comprimido. Repetirlo al agregar cada ~10 temas y anotarlo en este documento.
+1. **Medir sobre un AAB de verdad.** Exportar un AAB (el formato que exige Google Play) y medir el tamaño de descarga comprimido. Con `bundletool` 1.18.3 `get-size total` ya no acepta `--bundle`: primero se genera un APKS con `bundletool build-apks --bundle=<archivo>.aab --output=<archivo>.apks` (firmando con un keystore) y después se mide con `bundletool get-size total --apks=<archivo>.apks`. Repetirlo al agregar cada ~10 temas y anotarlo en este documento.
 2. **Umbral de alarma (propuesta):** al llegar a **120 MB** de descarga comprimida, o a unos 40 temas, lo que ocurra primero, se abre F6. Deja margen de sobra antes del límite de 200 MB y de que Play avise a los usuarios en datos móviles.
 3. **Primer experimento de F6:** T1 sobre un paquete (cargar, comprimir, medir tiempo en el móvil y VRAM). Si la hidratación cabe cómodamente en el paso de modo (≈ 1 s con precarga), T1 resuelve el tamaño sin PAD.
 4. **Segundo:** verificar si Godot 4.7.2 puede producir un AAB con paquetes de recursos (complemento o Gradle). Hasta no verlo funcionar en un AAB de prueba, no se promete.
+
+#### Línea base medida (7/12/2026)
+
+Exportado con Godot 4.7.2 y Gradle desde un preset temporal (el de producción quedó intacto), con el catálogo actual de 19 paquetes oficiales y firmado con el **debug keystore**: todavía no hay keystore de release configurado (ver `README.md`). Medido con `bundletool` 1.18.3.
+
+| Medida | Resultado |
+|---|---|
+| Archivo AAB | 61 MB |
+| Descarga comprimida, APKS universal (`get-size total --apks=...`) | **66 063 973 B ≈ 63,0 MiB** |
+| Descarga por ABI (`--dimensions=ABI`), arm64-v8a | 35 584 426 B ≈ 33,9 MiB |
+| Descarga por ABI, armeabi-v7a | 38 983 441 B ≈ 37,2 MiB |
+
+La cifra por ABI es la que más se acerca a lo que baja un dispositivo; la universal es el peor caso. Está muy por debajo del umbral de alarma de 120 MB y del límite de 200 MB del módulo base, así que F6 no aprieta todavía. Repetir al agregar ~10 temas. Salvedad: es un AAB de depuración; un AAB de release puede diferir un poco.
 
 ### 6.4 Otras consecuencias del volumen
 
