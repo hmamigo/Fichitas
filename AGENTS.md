@@ -179,7 +179,7 @@ Fichitas/
 | Archivo | Rol |
 |---|---|
 | `main.gd` | Orquesta estados, niveles, guardado y vuelos de cámara; conecta las señales. |
-| `board.gd` | El mundo 3D: cámara, entorno, suelo, entrada táctil, fichas y reglas de los dos modos. Emite `won`, `pair_done` y `sfx` (repite el de las estaciones). Guarda las estaciones en un registro (`stations`, por nombre: pose, paneo, visibilidad, suelo y toque recorren el registro y no hay una rama por estación), el encuadre (pose, paneo, huecos del suelo), el avance de la partida y dónde quedó cada lista. |
+| `board.gd` | El mundo 3D: cámara, entrada táctil, fichas y reglas de los dos modos. Es la fachada: crea `WorldLook` (entorno, luces, suelo) y `TileFx` (efectos de ficha) y guarda atajos a sus nodos (`sun`, `env`, `warm`, `floor_cubes`). Los valores ajustables de luz (`MOON_ENERGY`, `WARM_ENERGY`...) siguen acá porque `dev_knobs` los busca por nombre. Plan de partición en `docs/REFACTOR_BOARD.md`. Emite `won`, `pair_done` y `sfx` (repite el de las estaciones). Guarda las estaciones en un registro (`stations`, por nombre: pose, paneo, visibilidad, suelo y toque recorren el registro y no hay una rama por estación), el encuadre (pose, paneo, huecos del suelo), el avance de la partida y dónde quedó cada lista. |
 | `station.gd` | Base de todas las mesas del mundo (`Station`): el contrato común (encuadre, paneo, desplazamiento inicial, huecos del suelo, toque y si recuerda la vista) con valores neutros. La distancia de cámara es una sola para todas (`CamView.VIEW_DIST`). Cada estación sobrescribe solo lo que cambia. |
 | `station_menu.gd` | Mesa del menú: rótulo "Menú principal" y las losetas Jugar, Recorrido general y Álbum. |
 | `station_subjects.gd` | Mesas de una lista de la navegación de materias (una por cabecera). Hay tres instancias: categorías, materias y temas. |
@@ -205,6 +205,8 @@ Fichitas/
 | `pack_import.gd` | Importa `.zip` externos con validación estricta. |
 | `cam_view.gd` | Geometría de la vista: qué entra en pantalla y a qué distancia; guarda `VIEW_DIST`, la distancia única de la cámara a todas las estaciones. |
 | `floor_cubes.gd` | Suelo de cubos de colores, dos tamaños y distinta profundidad, en un solo `MultiMesh` de cajas simples. |
+| `world_look.gd` | El aspecto del mundo sin reglas de juego: entorno nocturno (cielo, niebla, reflejos), la luna con sombras, la lámpara cálida, el suelo cercano y lejano y el `FloorCubes`. Lo crea `Board`. |
+| `tile_fx.gd` | Efectos de ficha: destello y onda al emparejar, chispas, brillo de la ficha elegida y sacudida del error. Lo crea `Board` (`Board.fx`). |
 | `dev_taller.gd` | Taller de ajuste (solo desarrollo): contenido de mentira, botones de estación y panel de perillas. No se exporta. |
 | `dev_knobs.gd` | Tabla de perillas del taller: rango, lectura, escritura y qué refrescar de cada número ajustable. |
 

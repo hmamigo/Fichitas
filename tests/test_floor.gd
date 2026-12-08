@@ -88,7 +88,7 @@ func _run() -> void:
 	root.add_child(b)
 	await process_frame
 	var plane_ok: bool = false
-	for c3 in b.get_children():
+	for c3 in b.look.get_children():
 		if c3 is MeshInstance3D and (c3 as MeshInstance3D).mesh is PlaneMesh and absf((c3 as MeshInstance3D).position.y - FloorCubes.GROUND_Y) < 0.01:
 			plane_ok = true
 	check(plane_ok, "el plano lejano está a la altura del suelo (GROUND_Y)")

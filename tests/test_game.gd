@@ -154,7 +154,7 @@ func _run() -> void:
 			if c is CPUParticles3D:
 				sparks.append(c)
 	check(sparks.size() == 2 and (sparks[0] as CPUParticles3D).emitting, "cada ficha emparejada suelta chispas (%d)" % sparks.size())
-	check((sparks[0] as CPUParticles3D).amount == Board.SPARK_AMOUNT and (sparks[0] as CPUParticles3D).mesh != null and (sparks[0] as CPUParticles3D).color_ramp != null, "las chispas llevan malla y color")
+	check((sparks[0] as CPUParticles3D).amount == TileFx.SPARK_AMOUNT and (sparks[0] as CPUParticles3D).mesh != null and (sparks[0] as CPUParticles3D).color_ramp != null, "las chispas llevan malla y color")
 	await create_timer(1.2).timeout
 	var left: int = 0
 	for t in S:
