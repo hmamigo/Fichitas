@@ -20,6 +20,20 @@ const GROUP_NAMES := {"cam": "Cámara", "layout": "Mesas y losetas", "luz": "Luz
 	"floor": "Suelo de cubos"}
 const INK := Color(0.86, 0.92, 1.0)        # texto de una perilla en su valor de fábrica
 const INK_MOD := Color("ffd27a")           # perilla fuera de fábrica
+const DIM_ALPHA := 0.38                    # perilla que no es de la estación visible
+## Scripts que solo afectan a algunas estaciones: el panel atenúa sus perillas cuando la
+## estación visible no es una de ellas. `Board`, `CamView`, `Cards`, `TileLook`, etc. son
+## globales y nunca se atenúan.
+const STATION_SCRIPTS := {
+	"StationMenu": ["menu"],
+	"StationSubjects": ["cats", "subjects", "themes"],
+	"StationMode": ["mode"],
+	"StationAlbum": ["album", "win"],
+	"StationWin": ["win"],
+	"StationHelp": ["help"],
+}
+## Perillas de `layout` que no necesitan reconstruir la estación: el tablero solo se re-encuadra.
+const LIVE_LAYOUT := ["Board.GAME_VIEW_DIST"]
 ## Estaciones del taller, en el orden del panel. También se usan para el botón de repetir vuelo.
 const STATIONS := [["menu", "Menú"], ["cats", "Categorías"], ["subjects", "Materias"],
 	["themes", "Temas"], ["mode", "Modo"], ["game", "Tablero"], ["album", "Álbum"],
@@ -49,6 +63,11 @@ var _saved_label: Label
 var _confirm: ConfirmationDialog
 var _flight_btn: Button
 var _round_btn: Button
+var _search: LineEdit
+var _hint: Label
+var _group_headers: Dictionary = {}   # grupo -> botón de la cabecera
+var _collapsed: Dictionary = {}       # grupo -> true si está plegado
+var _live_dirty: bool = false         # una perilla "live" cambió y hay que re-encuadrar al soltar
 
 func _ready() -> void:
 	if not OS.is_debug_build():
@@ -169,6 +188,7 @@ func _go(name: String, secs: float = 0.0) -> void:
 			board.start(_game_pairs)
 			board.refresh_floor()
 			_update_buttons()
+			_refresh_station_style()
 			return
 		"album":
 			board.build_album(_album_data())
@@ -179,6 +199,7 @@ func _go(name: String, secs: float = 0.0) -> void:
 	board.fly_to_station(name, secs)
 	board.refresh_floor()
 	_update_buttons()
+	_refresh_station_style()
 
 ## Repite el último tramo con la duración real: salta atrás sin vuelo y vuelve a volar.
 ## Es la forma de mirar `ARC_*`, `TILT_SWING` e `INTRO_SECS` sin exportar.
@@ -254,14 +275,46 @@ func _on_knob(r: Dictionary, value: float, save: bool = true) -> void:
 	var apply: String = str(k.get("group", "cam"))
 	if apply == "cam":
 		return
+	if apply == "layout":
+		var key: String = str(k["key"])
+		if key in LIVE_LAYOUT:
+			# No hace falta reconstruir: el tablero se re-encuadra (y muestra el acercamiento).
+			_live_dirty = true
+			if not _dragging:
+				_apply_live()
+			return
+		# Una perilla de otra estación no obliga a reconstruir la visible: se aplica sola
+		# cuando la cámara llegue a esa estación.
+		if not _knob_in_station(key):
+			return
 	_pending[apply] = true
 	if not _dragging:
 		_apply_timer.start()
 
 func _end_drag() -> void:
 	_dragging = false
+	if _live_dirty:
+		_apply_live()
 	_save_timer.start()
 	_flush()
+
+## Re-encuadra el tablero sin repartir fichas: así se prueba `GAME_VIEW_DIST` (y `INTRO_SECS`)
+## sin reiniciar la partida. Si hay un vuelo entre estaciones en curso, se deja para después.
+func _apply_live() -> void:
+	_live_dirty = false
+	if board == null or _station != "game":
+		return
+	if board._fly != null and board._fly.is_valid() and board._fly.is_running():
+		return
+	board._zoom_to_rest()
+
+## ¿La perilla toca la estación visible? Las de `Board`, `CamView`, `Cards` y compañía son
+## globales; las de una `Station*` solo importan en sus estaciones.
+func _knob_in_station(key: String) -> bool:
+	var cls: String = key.get_slice(".", 0)
+	if not STATION_SCRIPTS.has(cls):
+		return true
+	return _station in (STATION_SCRIPTS[cls] as Array)
 
 func _flush() -> void:
 	if _pending.has("luz"):
@@ -330,12 +383,20 @@ func _is_modified(r: Dictionary) -> bool:
 	return absf(float((r["slider"] as HSlider).value) - float(_defaults[key])) > maxf(step * 0.5, 0.0001)
 
 ## Pinta la perilla de ámbar y habilita su botón de fábrica cuando no está en el valor original.
+## Si no toca la estación visible, se atenúa (pero se puede seguir ajustando).
 func _refresh_row_style(r: Dictionary) -> void:
 	var modified: bool = _is_modified(r)
 	var col: Color = INK_MOD if modified else INK
+	if not _knob_in_station(str((r["knob"] as Dictionary)["key"])):
+		col = Color(col.r, col.g, col.b, col.a * DIM_ALPHA)
 	(r["name"] as Label).add_theme_color_override("font_color", col)
 	(r["value"] as LineEdit).add_theme_color_override("font_color", col)
 	(r["reset"] as Button).disabled = not modified
+
+## Reaplica el atenuado cuando cambia la estación visible.
+func _refresh_station_style() -> void:
+	for r in _rows:
+		_refresh_row_style(r)
 
 ## Mantiene al día las perillas que copian a otra (`Cards.ACTION_H` -> `StationWin.BTN_H`):
 ## si no, el panel mostraba un valor viejo y el bloque impreso revertía el cambio.
@@ -631,6 +692,26 @@ func _build_panel() -> void:
 	_round_btn.pressed.connect(_skip_round)
 	play.add_child(_round_btn)
 
+	# Buscador: filtra por nombre o por clave (`StationHelp.ROW_H`). Los grupos se pueden plegar
+	# desde su cabecera y las perillas de otras estaciones se ven atenuadas.
+	var find := HBoxContainer.new()
+	find.add_theme_constant_override("separation", 6)
+	col.add_child(find)
+	_search = LineEdit.new()
+	_search.placeholder_text = "Buscar perilla (nombre o clave)…"
+	_search.clear_button_enabled = true
+	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_search.add_theme_font_size_override("font_size", _u(22))
+	_search.add_theme_stylebox_override("normal", _field_style(false))
+	_search.add_theme_stylebox_override("focus", _field_style(true))
+	_search.text_changed.connect(func(_t: String) -> void: _apply_filter())
+	find.add_child(_search)
+	_hint = Label.new()
+	_hint.text = "Atenuadas: no son de esta estación."
+	_hint.add_theme_font_size_override("font_size", _u(18))
+	_hint.add_theme_color_override("font_color", Color(0.86, 0.92, 1.0, 0.55))
+	col.add_child(_hint)
+
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -647,11 +728,18 @@ func _build_panel() -> void:
 		var g: String = str(k["group"])
 		if g != last:
 			last = g
-			var gh := Label.new()
-			gh.text = str(GROUP_NAMES.get(g, g))
+			var gh := Button.new()
+			gh.flat = true
+			gh.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			gh.focus_mode = Control.FOCUS_NONE
+			gh.text = _group_title(g)
 			gh.add_theme_font_size_override("font_size", _u(30))
-			gh.add_theme_color_override("font_color", Color("1f5fa8"))
+			for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+				gh.add_theme_color_override(state, Color("1f5fa8"))
+			gh.tooltip_text = "Plegar o desplegar el grupo"
+			gh.pressed.connect(func() -> void: _toggle_group(g))
 			list.add_child(gh)
+			_group_headers[g] = gh
 		var step: float = float(k["step"])
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 4)
@@ -696,7 +784,7 @@ func _build_panel() -> void:
 		slider.custom_minimum_size = Vector2(0, _u(56))
 		list.add_child(slider)
 		var r := {"knob": k, "slider": slider, "value": value, "name": name_label,
-			"reset": reset}
+			"reset": reset, "group": g, "nodes": [line, key_label, slider]}
 		_rows.append(r)
 		_defaults[str(k["key"])] = slider.value
 		reset.tooltip_text = "Volver «%s» a fábrica (%s)" % [str(k["label"]),
@@ -733,6 +821,51 @@ func _build_panel() -> void:
 	_confirm.confirmed.connect(_factory_all)
 	add_child(_confirm)
 	_update_buttons()
+	_apply_filter()
+
+## Plegar o desplegar un grupo; el estado vive mientras el taller está abierto.
+func _toggle_group(g: String) -> void:
+	_collapsed[g] = not bool(_collapsed.get(g, false))
+	var gh: Button = _group_headers.get(g)
+	if gh != null:
+		gh.text = _group_title(g)
+	_apply_filter()
+
+func _group_title(g: String) -> String:
+	var open: bool = not bool(_collapsed.get(g, false)) or _searching()
+	return "%s %s" % ["▾" if open else "▸", str(GROUP_NAMES.get(g, g))]
+
+func _searching() -> bool:
+	return _search != null and not _search.text.strip_edges().is_empty()
+
+## Muestra solo las perillas que coinciden con la búsqueda. Al buscar, los grupos plegados
+## se abren para que ningún resultado quede escondido; al limpiar, vuelven a su estado.
+func _apply_filter() -> void:
+	if _rows.is_empty():
+		return
+	var q: String = _normalize(_search.text) if _search != null else ""
+	var matches: Dictionary = {}   # grupo -> true si tiene alguna coincidencia
+	for r in _rows:
+		var k: Dictionary = r["knob"]
+		var g: String = str(k["group"])
+		var hit: bool = q.is_empty() or _normalize(str(k["label"])).contains(q) \
+			or _normalize(str(k["key"])).contains(q)
+		if hit:
+			matches[g] = true
+		var vis: bool = hit and (not q.is_empty() or not bool(_collapsed.get(g, false)))
+		for n in (r["nodes"] as Array):
+			(n as CanvasItem).visible = vis
+	for g in _group_headers:
+		(_group_headers[g] as Button).visible = matches.has(g)
+	if _hint != null:
+		_hint.text = "Sin resultados." if not q.is_empty() and matches.is_empty() \
+			else "Atenuadas: no son de esta estación."
+
+## Minúsculas y sin acentos, para que "album" encuentre "Álbum".
+func _normalize(s: String) -> String:
+	return s.to_lower().strip_edges() \
+		.replace("á", "a").replace("é", "e").replace("í", "i") \
+		.replace("ó", "o").replace("ú", "u").replace("ü", "u").replace("ñ", "n")
 
 ## Escala un tamaño de diseño (pensado para el celular) al de la PC.
 func _u(v: float) -> int:

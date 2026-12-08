@@ -229,6 +229,10 @@ godot --path . scenes/dev_taller.tscn -- --station=album  # empieza en otra esta
   **Parejas** (6, 14 o 24) cambia la partida de mentira: con 6 hay una sola ronda y con 14 o
   24 se puede usar **Pasar de ronda** para ver el deslizamiento (`GLIDE_SECS`) y el contador
   acumulado.
+- **Buscar** filtra las perillas por nombre o clave; las cabeceras de grupo se pliegan con un
+  clic y las de otras estaciones se ven atenuadas (las globales, como `Board`, `CamView` o
+  `FloorCubes`, nunca). Cambiar una perilla de otra estación no reconstruye la visible, y
+  `GAME_VIEW_DIST` solo re-encuadra el tablero (con su acercamiento) sin reiniciar la partida.
 - El panel de perillas vive en `scripts/dev_knobs.gd`. Cada perilla declara su rango y sus
   funciones de lectura/escritura. El grupo decide qué refrescar: `cam` (la cámara relee el
   valor en cada cuadro), `layout` (vuelve a construir la estación y rehornea las caras),
