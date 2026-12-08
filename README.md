@@ -141,10 +141,11 @@ tests/*, docs/*, tools/*, .agents/*, addons/godot_ai/*, addons/godot_ai/**/*, sc
 
 En desarrollo. Lo que viene:
 
-- Probar el rendimiento y el tacto en un celular real (el suelo tiene unas 5 200 instancias).
+- Probar el rendimiento y el tacto en un celular real, incluidos los recorridos por materia y "Continuar" (F5).
+- Medir el AAB cada ~10 temas y decidir si hace falta comprimir texturas o usar paquetes de recursos de Play (F6).
 - Más materias para Peques (colores, formas, mamá y cría).
 - Paquetes externos de fichas, con más pulido, y carga de imágenes del usuario.
-- **Nueva ayuda 3D** (`recipes/help`) y pantalla de **nivel completado** con mesas de fichas y botón de avance.
+- Terminar de partir `board.gd` (pasos 2 a 4 de `docs/REFACTOR_BOARD.md`).
 
 Por ahora el juego no tiene materias premium, códigos de desbloqueo, publicidad ni donaciones dentro de la app. Primero se termina el juego y se ve si gusta; las propinas voluntarias, si las hay, serán por fuera de la app y después del lanzamiento.
 
