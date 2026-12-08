@@ -30,7 +30,7 @@ static var CLEAR_MARGIN := 0.4 # margen de las mesas (el hueco real de cada una 
 # modo o álbum en -10, tablero en 0, victoria en +10) también
 # en sus extremos de paneo: la mesa de materias mide ~±20 en Z y la del álbum ~±26, y la vista
 # llega unos 6 más allá; en pantalla apaisada o ultra ancha asoma más a los lados. Hay margen de sobra.
-const X_MIN := -69        # borde izquierdo (más allá de la ayuda, la estación más a la izquierda)
+const X_MIN := -70        # borde izquierdo (más allá de la ayuda, la estación más a la izquierda)
 const X_MAX := 30         # borde derecho (más allá de la estación de victoria)
 # Profundidad MÍNIMA hacia el fondo (−Z) y hacia la cámara (+Z). Las listas largas (materias y álbum)
 # crecen con cada paquete nuevo, así que `Board` mide hasta dónde ve la cámara en sus extremos y
