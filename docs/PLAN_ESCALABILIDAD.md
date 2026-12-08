@@ -334,13 +334,14 @@ Ver sección 6. Es la fase con más incertidumbre; se empieza **midiendo** en pa
 - Convenciones de la sección 7.
 - Criterio: agregar un tema nuevo es copiar una carpeta, correr la herramienta y ver `test_catalog` en verde.
 
-### F8. Suelo que sigue a la cámara (opcional)
+### F8. Suelo que sigue a la cámara (opcional; en espera: el presupuesto no se rompe)
 
 Solo si, aun con listas acotadas, el presupuesto del suelo se rompe (por ejemplo, una materia con muchos temas y paneo largo).
 
 - Idea: el `MultiMesh` cubre una **ventana fija** centrada en la cámara (ajustada a la cuadrícula de 2 unidades), con la altura y el color de cada cubo derivados de un hash de sus coordenadas (no de una secuencia aleatoria), de modo que el mismo cubo se ve igual al volver. Al cruzar una celda se reciclan solo la fila y columna que salen.
 - Costo: reescribir `FloorCubes._generate()`/`_rebuild()`; el cálculo de distancia a las mesas (`_clear_dist`) se hace solo para las instancias que cambian. Con ello el suelo deja de depender de la longitud de cualquier lista.
 - Se difiere porque F3 y F4 ya lo hacen innecesario en el diseño normal.
+- **Medido el 7/12/2026 (en espera):** con el catálogo sintético de más de 200 temas (`test_nav`), el suelo se queda en **6 168 cubos** (tope 7 500) y en su profundidad mínima (`z_far` 38), con las listas de materias y temas y el álbum más largo ya armados; la vista cae sobre el suelo en los extremos de todas las listas. La condición de F8 (que el presupuesto se rompa) no se da, y reescribir `_generate()` cambiaría además qué cubo cae dónde (hoy salen de una secuencia con semilla), o sea el aspecto ya ajustado. Se retoma si `test_nav` o `test_floor` empiezan a fallar por el presupuesto.
 
 ---
 
