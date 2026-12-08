@@ -9,8 +9,8 @@ extends Station
 signal opened(pair: Dictionary)   # tocó una pareja dominada: {id, a, b, fact, stage, subject}
 signal hint(text: String)         # tocó una pareja todavía no dominada
 
-const COLS := 6                  # fichas por fila (3 parejas)
-static var PITCH := 0.9          # casilla de cada ficha en el mundo
+const COLS := 4                  # fichas por fila (2 parejas)
+static var PITCH := 1.41         # casilla de cada ficha en el mundo: con 4 columnas mantiene el ancho de la mesa
 static var PAIR_GAP := 0.26      # aire extra entre parejas: dentro de la pareja van juntas
 static var TITLE_H := 1.0        # rótulo plano "Álbum" arriba de las mesas (no se toca)
 static var CAT_HEAD_H := 1.3     # rótulo plano de la categoría (no se toca)
@@ -180,7 +180,7 @@ func clear() -> void:
 	_height = 0.0
 
 ## Ancho de una fila de fichas: el de la mesa y el de la sección de la victoria, que usa
-## la misma cuadrícula. Las dos mesas cambian juntas desde el taller.
+## la misma cuadrícula (`COLS / 2` parejas por fila). Las dos mesas cambian juntas desde el taller.
 static func grid_width() -> float:
 	return float(COLS) * PITCH + float(COLS / 2 - 1) * PAIR_GAP
 

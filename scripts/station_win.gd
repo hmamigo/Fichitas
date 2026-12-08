@@ -4,7 +4,7 @@ extends Station
 ## estética que una materia del álbum. Arriba va la cabecera plana (trofeo, título y
 ## mensaje); debajo, la sección del nivel: un rótulo plano con el nombre de la sesión,
 ## "Dominadas X de Y" y su barra, y todas las parejas como fichas del álbum, de dos en dos y
-## seis por fila: boca arriba si están dominadas y boca abajo si no. Al final de todo va el
+## dos parejas por fila (cuatro fichas): boca arriba si están dominadas y boca abajo si no. Al final de todo va el
 ## botón de seguir, la única acción: una loseta como las del menú (cara pastel, icono, título
 ## y subtítulo). La mesa se recorre como las listas: paneo vertical, zoom de dos dedos y
 ## empezando por arriba.
@@ -47,7 +47,7 @@ func build(data: Dictionary) -> void:
 	for d in prs:
 		if int((d as Dictionary).get("stage", 0)) == 2:
 			dom_count += 1
-	# La cuadrícula es la de una materia del álbum: seis fichas (tres parejas) por fila.
+	# La cuadrícula es la de una materia del álbum: cuatro fichas (dos parejas) por fila.
 	var w: float = StationAlbum.grid_width()
 	var col: Color = data.get("color", Color("9cc8ff"))
 	var ink: Color = data.get("ink", col.darkened(0.62))

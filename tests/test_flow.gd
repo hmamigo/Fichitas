@@ -27,6 +27,38 @@ func _mode_tile(main: Node, key: String) -> Plaque:
 			return t
 	return null
 
+## Comprueba la cuadrícula compartida por álbum y victoria: dos parejas por fila
+## (cuatro fichas), con más aire entre parejas y fichas más grandes que antes.
+func _grid_2_pairs(tiles: Array) -> bool:
+	if StationAlbum.COLS != 4 or tiles.size() < 4:
+		return false
+	var p: float = StationAlbum.PITCH
+	var gap: float = StationAlbum.PAIR_GAP
+	var npairs: int = int(tiles.size() / 2)
+	var first: AlbumTile = tiles[0] as AlbumTile
+	if first == null or not is_equal_approx(first.size.x, p) or first.size.x / AlbumTile.BOARD_ST <= 1.2:
+		return false
+	for k in npairs:
+		var a: AlbumTile = tiles[k * 2] as AlbumTile
+		var b: AlbumTile = tiles[k * 2 + 1] as AlbumTile
+		if a == null or b == null:
+			return false
+		if not is_equal_approx(b.position.z, a.position.z):
+			return false
+		if not is_equal_approx(b.position.x - a.position.x, p):
+			return false
+		if k > 0:
+			var prev: AlbumTile = tiles[k * 2 - 2] as AlbumTile
+			if k % 2 == 1:
+				# Segunda pareja de la fila: misma fila y el aire extra entre parejas
+				if not is_equal_approx(a.position.z, prev.position.z) or not is_equal_approx(a.position.x - prev.position.x, 2.0 * p + gap):
+					return false
+			else:
+				# Nueva fila cada dos parejas
+				if not is_equal_approx(a.position.z - prev.position.z, p):
+					return false
+	return true
+
 ## Toca una loseta de la mesa de modo, como haría el jugador.
 func _choose_mode(main: Node, key: String) -> void:
 	var t: Plaque = _mode_tile(main, key)
@@ -157,6 +189,7 @@ func _run() -> void:
 			doms1 += 1
 	check(main.board.win_station.title == "¡Nivel 1 completado!" and main.board.win_station.pairs_total == 3 and main.board.win_station.dom_count == doms1, "la victoria muestra el título y las 3 parejas (dominadas: %d)" % doms1)
 	check(not (main.board.win_station.pairs[0] as AlbumTile).mastered, "una pareja todavía no dominada va boca abajo")
+	check(_grid_2_pairs(main.board.win_station.pairs), "la victoria acomoda dos parejas por fila (cuatro fichas), más grandes que antes")
 	# La cabecera plana debe medir al menos lo que ocupa su texto: si no, el mensaje queda bajo el botón
 	var wst: StationWin = main.board.win_station
 	var head_lbl: FlatLabel = wst.labels[0]
@@ -301,7 +334,17 @@ func _run() -> void:
 	await create_timer(3.5).timeout
 	check(main.state == main.S.WIN, "victoria del último nivel")
 	check(main.board.win_station.pairs.size() == 16 and main.board.win_station.pairs_total == 8, "la victoria muestra las 8 parejas del nivel, sin tope")
-	check(is_zero_approx(main.board.win_station.pan_bounds(main.board.win_station.fit_distance()).y), "con 8 parejas la victoria entra entera a la distancia única de las estaciones")
+	var wpan: float = main.board.win_station.pan_bounds(main.board.win_station.fit_distance()).y
+	check(wpan > 0.0 and is_equal_approx(main.board.win_station.initial_z(main.board.win_station.fit_distance()), -wpan), "con 8 parejas la victoria se recorre en vertical y empieza por arriba (%.2f)" % wpan)
+	var wfloor8: bool = true
+	for zsign3 in [-1.0, 1.0]:
+		main.board.cam_z = zsign3 * wpan
+		main.board._update_cam()
+		var vp8: Vector2 = main.get_viewport().get_visible_rect().size
+		for corner8 in [Vector2.ZERO, Vector2(vp8.x, 0.0), Vector2(0.0, vp8.y), vp8]:
+			var g8: Vector3 = main.board._ground_point(corner8)
+			wfloor8 = wfloor8 and g8.x >= FloorCubes.X_MIN and g8.x <= FloorCubes.X_MAX and g8.z >= -main.board.floor_cubes.z_far and g8.z <= main.board.floor_cubes.z_near
+	check(wfloor8, "al recorrer la victoria de 8 parejas la vista cae sobre el suelo en los dos extremos")
 	main._on_next()
 	check(main.state == main.S.SUBJECTS and Progress.subj_level("qui") == steps.size() + 1, "materia completada vuelve a materias")
 	main._go_subjects()
@@ -328,6 +371,7 @@ func _run() -> void:
 	var album_tiles: Array = main.board.album_station.tiles
 	check(main.state == main.S.ALBUM and main.board.station == "album" and not main.ui.mode_screen.visible, "un paquete del álbum abre su mesa de parejas, sin pasar por el modo")
 	check(album_tiles.size() == pk_pairs * 2, "la mesa tiene solo las dos fichas de cada pareja de ese paquete (%d)" % album_tiles.size())
+	check(_grid_2_pairs(album_tiles), "el álbum acomoda dos parejas por fila (cuatro fichas), más grandes que antes")
 	check(main.ui.album_back_label.text == "Materias", "el botón de volver del álbum dice a qué lista vuelve")
 	check(main.board.mode_station.tiles.is_empty(), "el modo no está armado: comparte lugar con el álbum")
 	check(is_equal_approx(main.board.album_station.position.x, main.board.mode_station.position.x), "la mesa del álbum queda en el lugar del modo")

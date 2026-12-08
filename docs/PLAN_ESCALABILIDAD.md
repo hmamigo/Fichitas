@@ -217,10 +217,10 @@ Packs.release(pairs: Array) -> void    # suelta las referencias (el motor libera
 El Álbum usa **el mismo navegador** con propósito `album`: menú → categorías → materias → temas → *álbum de ese paquete*.
 
 - Las losetas de lista muestran "Dominadas X de Y" en lugar del nivel.
-- La hoja es `StationAlbum.build()` con **una sola sección** (el paquete): cabecera, barra y las parejas. Con el tope de 60 parejas por paquete son ≤ 120 fichas y ~18 unidades de alto, acotado por construcción.
+- La hoja es `StationAlbum.build()` con **una sola sección** (el paquete): cabecera, barra y las parejas. Con el tope de 60 parejas por paquete son ≤ 120 fichas, acomodadas en dos parejas por fila (≈ 42 unidades de fichas, ≈ 46 de mesa), acotado por construcción.
 - El diálogo de dato curioso y el aviso de "aún no está dominada" no cambian.
 - Se mantiene una loseta superior con el total de la colección ("Toda tu colección: X de Y parejas dominadas").
-- La estación pasa a vivir en la posición "hoja" (-10). Su mesa (6 columnas, ~6,4 de ancho) cabe entre la de temas (-20) y el tablero (0) sin tocarlos; verificarlo con la prueba de vuelo en pantalla ancha.
+- La estación pasa a vivir en la posición "hoja" (-10). Su mesa (4 columnas, dos parejas por fila, ~6,4 de ancho) cabe entre la de temas (-20) y el tablero (0) sin tocarlos; verificarlo con la prueba de vuelo en pantalla ancha.
 
 ### 4.5 Recorridos, repaso y "Continuar" (F5)
 

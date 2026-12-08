@@ -29,8 +29,8 @@ El álbum de datos curiosos se abre como una loseta más del menú y se recorre 
 - La franja del tablero lleva el avance de la partida: por ejemplo, "Nivel 2 · Memoria · 1 de 3".
 - Materias y Álbum recuerdan dónde estabas: al volver seguís con el mismo desplazamiento y zoom.
 - La primera vez que abrís una lista larga, un aviso explica cómo recorrerla y acercarla.
-- En el álbum, las dos fichas de una pareja van juntas; si tocás una que todavía no dominás, te dice en qué materia jugarla. Cada paquete tiene su propia mesa, así que el álbum no se alarga al crecer el catálogo.
-- Al ganar, la victoria muestra todas las parejas del nivel como en el álbum (boca arriba si están dominadas, boca abajo si no), con "Dominadas X de Y"; la mesa se recorre en vertical.
+- En el álbum, las dos fichas de una pareja van juntas y van dos parejas por fila (fichas más grandes y más filas); si tocás una que todavía no dominás, te dice en qué materia jugarla. Cada paquete tiene su propia mesa, así que el álbum no se alarga al crecer el catálogo.
+- Al ganar, la victoria muestra todas las parejas del nivel como en el álbum (dos parejas por fila, boca arriba si están dominadas, boca abajo si no), con "Dominadas X de Y"; la mesa se recorre en vertical.
 
 ## Un solo mundo, varias estaciones
 
