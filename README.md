@@ -46,7 +46,7 @@ No hay pantallas 2D que se cambian. Todo ocurre sobre el mismo suelo de cubos de
 | **Álbum de datos curiosos** | Se llega por categoría, materia y tema; la última mesa tiene las fichas del paquete (iguales a las del juego, cada pareja agrupada) y la cámara se mueve en vertical. Comparte lugar con el paso de modo. |
 | **Cómo jugar** | Dos mesas a la izquierda del menú: una con el título y otra con cuatro pasos numerados (elegir qué practicar, elegir el modo, recorrer la mesa y sumar niveles) en rótulos planos. El modo lleva dos demos animadas (Memoria y Asociación) y el recorrido una tercera de paneo y zoom, cada una con su pie de texto. |
 
-La cámara no rota libremente: solo hace zoom y se desplaza. Todas las estaciones comparten una única distancia de cámara (`CamView.VIEW_DIST`, 20 por omisión y ajustable desde el taller); el tablero de juego conserva su encuadre según las filas del nivel.
+La cámara no rota libremente: solo hace zoom y se desplaza. Todas las estaciones comparten una única distancia de cámara (`CamView.VIEW_DIST`, ajustable desde el taller); el tablero de juego conserva su encuadre según las filas del nivel.
 
 ## Estilo visual
 
@@ -80,6 +80,19 @@ Efectos simples: giro de ficha, toque, acierto y error. Por ahora no hay música
    ```
 2. Abrir la carpeta del proyecto con Godot 4.7.2.
 3. Ejecutar la escena principal (F5), o exportar a Android para probar en el dispositivo.
+
+## Taller de ajuste
+
+Los números espaciales (encuadre de cámara, tamaño de mesas y losetas, luz y suelo) se calibran mirando, sin exportar:
+
+```bash
+godot --path . scenes/dev_taller.tscn                     # empieza en el menú
+godot --path . scenes/dev_taller.tscn -- --station=album  # empieza en otra estación
+```
+
+El panel de la derecha agrupa las perillas por tema. El valor se arrastra en el control o se escribe en el campo; «↺» vuelve una sola perilla a fábrica e **Imprimir cambios** deja en el portapapeles solo lo que se apartó, listo para pegar en el código. **Repetir vuelo** repite el último tramo con su duración real, y **Parejas** (6, 14 o 24) arma una partida de una o varias rondas con **Pasar de ronda** para ver el deslizamiento.
+
+El taller solo existe en compilaciones de desarrollo y no llega al APK; los ajustes se guardan en `user://tuning.json`. El detalle está en `AGENTS.md`.
 
 ## Pruebas
 

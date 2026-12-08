@@ -222,15 +222,24 @@ godot --path . scenes/dev_taller.tscn -- --station=album  # empieza en otra esta
 ```
 
 - Levanta el `Board` real con los paquetes oficiales como contenido de mentira y botones
-  para saltar entre estaciones (menú, materias, temas, modo, tablero, álbum, ayuda, victoria).
+  para saltar entre estaciones (menú, categorías, materias, temas, modo, tablero, álbum,
+  ayuda, victoria).
+- **Repetir vuelo** repite el último tramo con la duración real (`FLY_SECS`), para mirar
+  `ARC_*`, `TILT_SWING` e `INTRO_SECS`; los botones de estación saltan sin vuelo. El selector
+  **Parejas** (6, 14 o 24) cambia la partida de mentira: con 6 hay una sola ronda y con 14 o
+  24 se puede usar **Pasar de ronda** para ver el deslizamiento (`GLIDE_SECS`) y el contador
+  acumulado.
 - El panel de perillas vive en `scripts/dev_knobs.gd`. Cada perilla declara su rango y sus
   funciones de lectura/escritura. El grupo decide qué refrescar: `cam` (la cámara relee el
   valor en cada cuadro), `layout` (vuelve a construir la estación y rehornea las caras),
   `floor` (regenera los cubos) y `luz` (vuelve a aplicar luna, lámpara y ambiente con
   `Board.apply_lighting()`).
-- **Imprimir valores** deja en la consola y en el portapapeles las declaraciones listas para
-  pegar, agrupadas por archivo (`static var TILT := 0.35` bajo `# board.gd`). El ajuste se
-  guarda en `user://tuning.json` y se vuelve a aplicar al abrir el taller.
+- **Imprimir cambios** deja en la consola y en el portapapeles solo las perillas que se
+  apartaron de fábrica, agrupadas por archivo (`static var TILT := 0.35   # antes 0.3` bajo
+  `# board.gd`). El valor también se puede escribir a mano en su campo y el botón «↺» vuelve
+  una sola perilla a fábrica; las que están fuera de fábrica se pintan en ámbar y el aviso de
+  arriba dice cuántas son. El ajuste se guarda en `user://tuning.json` y se vuelve a aplicar
+  al abrir el taller; "Volver a fábrica" (y "Restablecer", con confirmación) lo borra.
 - El juego usa siempre los valores de fábrica: el taller solo los cambia en su propio
   proceso. Para fijar un ajuste hay que pegarlo en el código.
 - El panel y la escena solo existen en compilaciones de desarrollo (`OS.is_debug_build()`)

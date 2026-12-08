@@ -73,7 +73,7 @@ static func all() -> Array:
 			func() -> float: return Cards.LABEL_RAISE, func(v: float) -> void: Cards.LABEL_RAISE = v),
 		_knob("layout", "Menú: alto del rótulo", "StationMenu.LABEL_H", 0.5, 1.6, 0.05,
 			func() -> float: return StationMenu.LABEL_H, func(v: float) -> void: StationMenu.LABEL_H = v),
-		_knob("layout", "Álbum: casilla de ficha", "StationAlbum.PITCH", 0.5, 1.5, 0.02,
+		_knob("layout", "Álbum: casilla de ficha", "StationAlbum.PITCH", 0.5, 1.5, 0.01,
 			func() -> float: return StationAlbum.PITCH, func(v: float) -> void: StationAlbum.PITCH = v),
 		_knob("layout", "Álbum: aire entre parejas", "StationAlbum.PAIR_GAP", 0.0, 1.0, 0.02,
 			func() -> float: return StationAlbum.PAIR_GAP, func(v: float) -> void: StationAlbum.PAIR_GAP = v),
@@ -84,8 +84,12 @@ static func all() -> Array:
 		_knob("layout", "Ayuda: aire entre pasos", "StationHelp.GAP", 0.0, 0.5, 0.01,
 			func() -> float: return StationHelp.GAP, func(v: float) -> void: StationHelp.GAP = v),
 		# La cuadrícula de fichas de la victoria es la del álbum: se ajusta con sus perillas.
-		_knob("layout", "Victoria: alto del botón", "StationWin.BTN_H", 0.4, 1.6, 0.02,
-			func() -> float: return StationWin.BTN_H, func(v: float) -> void: StationWin.BTN_H = v),
+		# El botón de victoria copia el alto de las acciones (el mismo patrón que menú y modo):
+		# el rango y el paso tienen que cubrir los de `Cards.ACTION_H` para que el valor
+		# derivado no se recorte ni se redondee al reflejarse en el panel.
+		_knob("layout", "Victoria: alto del botón", "StationWin.BTN_H", 0.4, 2.5, 0.05,
+			func() -> float: return StationWin.BTN_H, func(v: float) -> void: StationWin.BTN_H = v,
+			"Cards.ACTION_H"),
 		_knob("layout", "Victoria: alto de la cabecera", "StationWin.HEAD_H", 0.8, 3.0, 0.05,
 			func() -> float: return StationWin.HEAD_H, func(v: float) -> void: StationWin.HEAD_H = v),
 		_knob("layout", "Victoria: cabecera con mensaje largo", "StationWin.HEAD_H_LONG", 0.8, 3.5, 0.05,
@@ -184,9 +188,14 @@ static func all() -> Array:
 	]
 
 static func _knob(group: String, label: String, key: String, lo: float, hi: float, step: float,
-		getter: Callable, setter: Callable) -> Dictionary:
-	return {"group": group, "label": label, "key": key, "min": lo, "max": hi, "step": step,
+		getter: Callable, setter: Callable, follows: String = "") -> Dictionary:
+	var k := {"group": group, "label": label, "key": key, "min": lo, "max": hi, "step": step,
 		"get": getter, "set": setter}
+	# `follows`: esta perilla copia a otra (el botón de victoria sigue a las acciones). El
+	# taller no la imprime si quedó con el mismo valor que la que manda.
+	if follows != "":
+		k["follows"] = follows
+	return k
 
 static var _class_files: Dictionary = {}   # clase -> script que la declara
 
