@@ -328,11 +328,12 @@ El cambio más visible y el más grande. Se probó con capturas de cada nivel (5
 
 Ver sección 6. Es la fase con más incertidumbre; se empieza **midiendo** en paralelo desde F1 y se decide con una puerta explícita.
 
-### F7b. Herramientas y guía de contenido
+### F7b. Herramientas y guía de contenido (hecha)
 
 - `tools/pack_tool.py` (propuesta): crear el esqueleto de un paquete, validar, regenerar `packs/index.json` en el orden correcto y listar el estado de cada materia (cuántos temas, cuántas parejas).
 - Convenciones de la sección 7.
 - Criterio: agregar un tema nuevo es copiar una carpeta, correr la herramienta y ver `test_catalog` en verde.
+- **Resultado:** `tools/pack_tool.py` (solo biblioteca estándar) con `list`, `check`, `new`, `new-group` e `index`, y la guía `docs/AGREGAR_TEMAS.md`. Se verificó creando con la herramienta una materia y un tema en una copia del repo, con imágenes de prueba, y `test_catalog` los aceptó. Decisión: no se implementó `order` dentro de la materia; el orden es el de `index.json`, y un tema nuevo se inserta tras el último de su materia. La herramienta repite las reglas de `test_catalog` (que sigue mandando) y lee categorías y topes de los `.gd`, así que no hay constantes duplicadas.
 
 ### F8. Suelo que sigue a la cámara (opcional; en espera: el presupuesto no se rompe)
 
@@ -402,7 +403,7 @@ Convenciones propuestas para mantener el catálogo ordenado:
 **Lista de verificación para agregar un tema:**
 
 1. Crear `packs/<id>/` con `pack.json` e imágenes.
-2. Agregar el id a `packs/index.json` (o correr `tools/pack_tool.py`, F7b).
+2. Agregar el id a `packs/index.json` (o, mejor, crear el esqueleto con `tools/pack_tool.py new` y regenerar el índice con `tools/pack_tool.py index`).
 3. `godot --headless --path . --import` y las pruebas (`test_catalog`).
 4. Revisar en el Álbum y en una partida de cada modo.
 5. Anotar el tamaño de descarga si se supera un múltiplo de 10 temas (sección 6.3).

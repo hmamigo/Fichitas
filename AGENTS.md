@@ -96,6 +96,7 @@ Todo ocurre sobre el **mismo suelo de cubos de colores**. No se cambia de pantal
 - Las imágenes (símbolos, fórmulas, gráficas) las crea el autor y se usan como imagen, sin renderizar fórmulas dentro del juego.
 - Pendiente: pulir los paquetes externos y la carga de imágenes del usuario.
 - Cualquier cambio en el formato de los paquetes debe mantener compatibilidad con los existentes, o actualizarlos todos.
+- **Para agregar un tema o una materia** se usa `python3 tools/pack_tool.py` (`new`, `new-group`, `check`, `list`, `index`) y se sigue `docs/AGREGAR_TEMAS.md`. La herramienta lee las categorías y los topes de `scripts/packs.gd` y `scripts/pack_import.gd` y repite las reglas de `tests/test_catalog.gd`; si discrepan, manda el test. Un `pack.json` nuevo se sube con sus imágenes y sus `.import`.
 
 ### Formato
 
@@ -165,7 +166,7 @@ Fichitas/
 ├── assets/            iconos (SVG de línea en icons/, PNG a color en emoji/), icono del juego (icon/), shaders (fondo y efectos) y licencias de terceros
 ├── fonts/             Nunito variable y Baloo 2 (OFL), empaquetadas en el juego
 ├── addons/godot_ai/   plugin de editor y ayudante de depuración (MCP); no es jugabilidad
-├── tools/             utilidades del autor (make_icon.py y render_icon.gd regeneran el icono del juego; probe_escala.gd mide cómo crecen las listas y el suelo)
+├── tools/             utilidades del autor (make_icon.py y render_icon.gd regeneran el icono del juego; probe_escala.gd mide cómo crecen las listas y el suelo; pack_tool.py crea, valida y lista paquetes, ver docs/AGREGAR_TEMAS.md)
 ├── project.godot      Compatibility, 960×1707 vertical, escena principal
 ├── export_presets.cfg preset Android (no se versiona: puede llevar contraseñas)
 ├── icon.svg           icono del juego (dos fichas con estrella sobre el mosaico de cubos)
