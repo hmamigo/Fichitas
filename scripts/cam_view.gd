@@ -9,7 +9,7 @@ const DEFAULT_FOV := 35.0
 
 ## Distancia de la cámara a la mesa, igual en todas las estaciones y en el tablero de juego.
 ## Ajustable desde el taller de desarrollo.
-static var VIEW_DIST := 24.0
+static var VIEW_DIST := 26.0
 
 ## (relación de aspecto, tan(fov/2)) del viewport y la cámara activa.
 static func _lens(vp: Viewport) -> Vector2:
