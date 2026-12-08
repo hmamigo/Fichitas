@@ -233,6 +233,10 @@ godot --path . scenes/dev_taller.tscn -- --station=album  # empieza en otra esta
   clic y las de otras estaciones se ven atenuadas (las globales, como `Board`, `CamView` o
   `FloorCubes`, nunca). Cambiar una perilla de otra estación no reconstruye la visible, y
   `GAME_VIEW_DIST` solo re-encuadra el tablero (con su acercamiento) sin reiniciar la partida.
+- **HUD de rendimiento** (arriba a la izquierda): fps, ms por cuadro, máximo reciente y
+  llamadas de dibujo. **Medir 5 s** deja la media, el p95 y el máximo en el HUD y en la
+  consola. **Perfil móvil** aplica el recorte del celular (3D al 75 %, sin MSAA y sin glow)
+  para comparar; el taller arranca con el perfil de escritorio del juego (MSAA 4×).
 - El panel de perillas vive en `scripts/dev_knobs.gd`. Cada perilla declara su rango y sus
   funciones de lectura/escritura. El grupo decide qué refrescar: `cam` (la cámara relee el
   valor en cada cuadro), `layout` (vuelve a construir la estación y rehornea las caras),

@@ -90,7 +90,7 @@ godot --path . scenes/dev_taller.tscn                     # empieza en el menú
 godot --path . scenes/dev_taller.tscn -- --station=album  # empieza en otra estación
 ```
 
-El panel de la derecha agrupa las perillas por tema. El valor se arrastra en el control o se escribe en el campo; «↺» vuelve una sola perilla a fábrica e **Imprimir cambios** deja en el portapapeles solo lo que se apartó, listo para pegar en el código. Un buscador filtra por nombre o clave, las cabeceras de grupo se pliegan y las perillas de otras estaciones se ven atenuadas. **Repetir vuelo** repite el último tramo con su duración real, y **Parejas** (6, 14 o 24) arma una partida de una o varias rondas con **Pasar de ronda** para ver el deslizamiento.
+El panel de la derecha agrupa las perillas por tema. El valor se arrastra en el control o se escribe en el campo; «↺» vuelve una sola perilla a fábrica e **Imprimir cambios** deja en el portapapeles solo lo que se apartó, listo para pegar en el código. Un buscador filtra por nombre o clave, las cabeceras de grupo se pliegan y las perillas de otras estaciones se ven atenuadas. Arriba a la izquierda, un HUD muestra fps, ms por cuadro y llamadas de dibujo, con **Medir 5 s** y un **Perfil móvil** (3D al 75 %, sin MSAA ni glow) para comparar. **Repetir vuelo** repite el último tramo con su duración real, y **Parejas** (6, 14 o 24) arma una partida de una o varias rondas con **Pasar de ronda** para ver el deslizamiento.
 
 El taller solo existe en compilaciones de desarrollo y no llega al APK; los ajustes se guardan en `user://tuning.json`. El detalle está en `AGENTS.md`.
 

@@ -41,6 +41,8 @@ const STATIONS := [["menu", "Menú"], ["cats", "Categorías"], ["subjects", "Mat
 const FLY_SECS := 0.9     # duración del vuelo entre estaciones, como `main` (0,85–0,95 s)
 ## Tamaños de partida para ver una ronda (6), el paso entre rondas (14) y un nivel largo (24).
 const PAIR_CHOICES := [6, 14, 24]
+const MEASURE_SECS := 5.0     # duración de "Medir": suficiente para que el promedio se estabilice
+const HUD_REFRESH := 0.25     # cada cuánto se refresca el HUD (no en cada cuadro)
 
 var board: Board
 var audio: GameAudio
@@ -68,6 +70,20 @@ var _hint: Label
 var _group_headers: Dictionary = {}   # grupo -> botón de la cabecera
 var _collapsed: Dictionary = {}       # grupo -> true si está plegado
 var _live_dirty: bool = false         # una perilla "live" cambió y hay que re-encuadrar al soltar
+var _hud_label: Label
+var _measure_btn: Button
+var _mobile_check: CheckButton
+var _frame_ms: float = 0.0
+var _live_max: float = 0.0
+var _hud_clock: float = 0.0
+var _measuring: bool = false
+var _measure_time: float = 0.0
+var _samples: Array[float] = []
+var _draw_sum: int = 0
+var _draw_n: int = 0
+var _result: String = ""
+var _mobile_profile: bool = false
+var _desktop_msaa: int = 0
 
 func _ready() -> void:
 	if not OS.is_debug_build():
@@ -561,9 +577,140 @@ func _build_view() -> void:
 	var svp := SubViewport.new()
 	svp.handle_input_locally = true
 	svp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	# El juego dibuja el 3D con MSAA en escritorio (`project.godot`); el taller también, así
+	# las medidas y el aspecto coinciden. "Perfil móvil" lo apaga.
+	_desktop_msaa = int(ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", 0))
+	svp.msaa_3d = _desktop_msaa
 	svc.add_child(svp)
 	board = Board.new()
 	svp.add_child(board)
+	_build_hud()
+
+# ---------- HUD de rendimiento ----------
+
+## Datos en vivo y una medición de 5 s para comparar perillas (suelo, luces, sombras).
+## No mide en un móvil: el taller corre en la PC; "Perfil móvil" aplica su recorte de 3D.
+func _build_hud() -> void:
+	var hud := PanelContainer.new()
+	hud.position = Vector2(8, _u(64) + 16)
+	hud.mouse_filter = Control.MOUSE_FILTER_STOP
+	var ps := StyleBoxFlat.new()
+	ps.bg_color = Color(0.07, 0.09, 0.13, 0.9)
+	ps.border_color = Color(0.35, 0.47, 0.62, 0.9)
+	ps.set_border_width_all(1)
+	ps.set_corner_radius_all(_u(10))
+	ps.content_margin_left = _u(10)
+	ps.content_margin_right = _u(10)
+	ps.content_margin_top = _u(6)
+	ps.content_margin_bottom = _u(6)
+	hud.add_theme_stylebox_override("panel", ps)
+	_layer.add_child(hud)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	hud.add_child(col)
+	_hud_label = Label.new()
+	_hud_label.add_theme_font_size_override("font_size", _u(20))
+	_hud_label.add_theme_color_override("font_color", INK)
+	col.add_child(_hud_label)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	col.add_child(row)
+	_measure_btn = Button.new()
+	_measure_btn.text = "Medir %d s" % int(MEASURE_SECS)
+	_measure_btn.add_theme_font_size_override("font_size", _u(18))
+	_measure_btn.tooltip_text = "Mide %d segundos y deja media, p95 y máximo en la consola" % int(MEASURE_SECS)
+	_measure_btn.pressed.connect(_measure)
+	row.add_child(_measure_btn)
+	_mobile_check = CheckButton.new()
+	_mobile_check.text = "Perfil móvil"
+	_mobile_check.add_theme_font_size_override("font_size", _u(18))
+	_mobile_check.tooltip_text = "3D al %d %%, sin MSAA y sin glow, como en el celular" \
+		% int(Board.MOBILE_SCALE_3D * 100.0)
+	_mobile_check.toggled.connect(_set_mobile_profile)
+	row.add_child(_mobile_check)
+	_refresh_hud()
+
+func _process(delta: float) -> void:
+	if _hud_label == null:
+		return
+	var ms: float = delta * 1000.0
+	_frame_ms = ms if _frame_ms <= 0.0 else lerpf(_frame_ms, ms, 0.12)
+	_live_max = maxf(_live_max, ms)
+	if _measuring:
+		_measure_time += delta
+		_samples.append(ms)
+		_draw_sum += _draw_calls()
+		_draw_n += 1
+		if _measure_time >= MEASURE_SECS:
+			_finish_measure()
+	_hud_clock += delta
+	if _hud_clock >= HUD_REFRESH:
+		_hud_clock = 0.0
+		_refresh_hud()
+
+func _refresh_hud() -> void:
+	if _hud_label == null:
+		return
+	var fps: int = int(Performance.get_monitor(Performance.TIME_FPS))
+	var lines: Array = []
+	if _measuring:
+		lines.append("%d fps · %s ms" % [fps, _fmt(_frame_ms, 0.1)])
+		lines.append("Midiendo… %s s" % _fmt(maxf(MEASURE_SECS - _measure_time, 0.0), 0.1))
+	else:
+		lines.append("%d fps · %s ms (máx %s)" % [fps, _fmt(_frame_ms, 0.1), _fmt(_live_max, 0.1)])
+		lines.append("%d dibujos%s" % [_draw_calls(), " · móvil" if _mobile_profile else ""])
+		if not _result.is_empty():
+			lines.append(_result)
+	_hud_label.text = "\n".join(lines)
+	_live_max = 0.0
+
+func _draw_calls() -> int:
+	return int(RenderingServer.get_rendering_info(
+		RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+
+func _measure() -> void:
+	_measuring = true
+	_measure_time = 0.0
+	_samples.clear()
+	_draw_sum = 0
+	_draw_n = 0
+	_result = ""
+	_measure_btn.disabled = true
+	_measure_btn.text = "Midiendo…"
+	_refresh_hud()
+
+func _finish_measure() -> void:
+	_measuring = false
+	_measure_btn.disabled = false
+	_measure_btn.text = "Medir %d s" % int(MEASURE_SECS)
+	var n: int = _samples.size()
+	if n == 0:
+		return
+	var sorted: Array = _samples.duplicate()
+	sorted.sort()
+	var sum: float = 0.0
+	for s in _samples:
+		sum += s
+	var avg: float = sum / float(n)
+	var p95: float = float(sorted[mini(int(ceil(float(n) * 0.95)) - 1, n - 1)])
+	var mx: float = float(sorted[n - 1])
+	var dc: int = int(round(float(_draw_sum) / float(maxi(_draw_n, 1))))
+	_result = "5 s: media %s · máx %s ms · %d dibujos" % [_fmt(avg, 0.1), _fmt(mx, 0.1), dc]
+	print("[taller] %s · p95 %s ms · %d cuadros" % [_result, _fmt(p95, 0.1), n])
+	_refresh_hud()
+
+## Aplica el recorte del móvil (3D al 75 %, sin MSAA y sin glow) o vuelve al perfil de la PC.
+func _set_mobile_profile(on: bool) -> void:
+	_mobile_profile = on
+	if board == null:
+		return
+	board.apply_render_scale(on)
+	if board.env != null:
+		board.env.glow_enabled = not on
+	var vp: Viewport = board.get_viewport()
+	if vp != null:
+		vp.msaa_3d = Viewport.MSAA_DISABLED if on else _desktop_msaa
+	_refresh_hud()
 
 # ---------- Panel ----------
 
