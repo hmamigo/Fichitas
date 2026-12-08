@@ -179,7 +179,7 @@ Fichitas/
 | Archivo | Rol |
 |---|---|
 | `main.gd` | Orquesta estados, niveles, guardado y vuelos de cámara; conecta las señales. |
-| `board.gd` | El mundo 3D: cámara, entrada táctil, fichas y reglas de los dos modos. Es la fachada: crea `WorldLook` (entorno, luces, suelo) y `TileFx` (efectos de ficha) y guarda atajos a sus nodos (`sun`, `env`, `warm`, `floor_cubes`). Los valores ajustables de luz (`MOON_ENERGY`, `WARM_ENERGY`...) siguen acá porque `dev_knobs` los busca por nombre. Plan de partición en `docs/REFACTOR_BOARD.md`. Emite `won`, `pair_done` y `sfx` (repite el de las estaciones). Guarda las estaciones en un registro (`stations`, por nombre: pose, paneo, visibilidad, suelo y toque recorren el registro y no hay una rama por estación), el encuadre (pose, paneo, huecos del suelo), el avance de la partida y dónde quedó cada lista. |
+| `board.gd` | El mundo 3D: entrada táctil, fichas y reglas de los dos modos. Es la fachada: crea `CamRig` (la cámara), `WorldLook` (entorno, luces, suelo) y `TileFx` (efectos de ficha) y guarda atajos a sus nodos (`sun`, `env`, `warm`, `floor_cubes`) y al estado de la cámara (`cam_x`, `cam_z`, `zoom`, `_t`, `_settled`, `_pan_v`, `_fly`, que viven en `rig`); `fly_to_station`, `center_menu`, `forget_view`, `_pose` y demás son delegados de `CamRig`. Los valores ajustables de luz (`MOON_ENERGY`, `WARM_ENERGY`...) siguen acá porque `dev_knobs` los busca por nombre. Plan de partición en `docs/REFACTOR_BOARD.md`. Emite `won`, `pair_done` y `sfx` (repite el de las estaciones). Guarda las estaciones en un registro (`stations`, por nombre: pose, paneo, visibilidad, suelo y toque recorren el registro y no hay una rama por estación), el encuadre (pose, paneo, huecos del suelo), el avance de la partida y dónde quedó cada lista. |
 | `station.gd` | Base de todas las mesas del mundo (`Station`): el contrato común (encuadre, paneo, desplazamiento inicial, huecos del suelo, toque y si recuerda la vista) con valores neutros. La distancia de cámara es una sola para todas (`CamView.VIEW_DIST`). Cada estación sobrescribe solo lo que cambia. |
 | `station_menu.gd` | Mesa del menú: rótulo "Menú principal" y las losetas Jugar, Recorrido general y Álbum. |
 | `station_subjects.gd` | Mesas de una lista de la navegación de materias (una por cabecera). Hay tres instancias: categorías, materias y temas. |
@@ -205,6 +205,7 @@ Fichitas/
 | `pack_import.gd` | Importa `.zip` externos con validación estricta. |
 | `cam_view.gd` | Geometría de la vista: qué entra en pantalla y a qué distancia; guarda `VIEW_DIST`, la distancia única de la cámara a todas las estaciones. |
 | `floor_cubes.gd` | Suelo de cubos de colores, dos tamaños y distinta profundidad, en un solo `MultiMesh` de cajas simples. |
+| `cam_rig.gd` | La cámara: pose (a dónde mira, distancia, inclinación), vuelos entre estaciones, paneo con inercia, zoom, límites de cada mesa y memoria de la vista de las listas. Consulta a `Board` (su `host`) la estación, las fichas y el encuadre del tablero; ese acoplamiento se resuelve con los pasos 3 y 4 de `docs/REFACTOR_BOARD.md`. |
 | `world_look.gd` | El aspecto del mundo sin reglas de juego: entorno nocturno (cielo, niebla, reflejos), la luna con sombras, la lámpara cálida, el suelo cercano y lejano y el `FloorCubes`. Lo crea `Board`. |
 | `tile_fx.gd` | Efectos de ficha: destello y onda al emparejar, chispas, brillo de la ficha elegida y sacudida del error. Lo crea `Board` (`Board.fx`). |
 | `dev_taller.gd` | Taller de ajuste (solo desarrollo): contenido de mentira, botones de estación y panel de perillas. No se exporta. |
@@ -267,6 +268,7 @@ godot --headless --path . --script res://tests/test_rounds.gd
 godot --headless --path . --script res://tests/test_groups.gd
 godot --headless --path . --script res://tests/test_nav.gd
 godot --headless --path . --script res://tests/test_tours.gd
+godot --headless --path . --script res://tests/test_cam_rig.gd
 godot --headless --path . --script res://tests/test_flow.gd
 godot --headless --path . --script res://tests/test_review.gd
 godot --headless --path . --script res://tests/test_packs.gd
@@ -284,6 +286,7 @@ godot --headless --path . --script res://tests/compile_shaders.gd
 | `test_groups` | Materias con temas: datos (`apply_groups`, `top_level`), apertura de una categoría y de una materia, vuelo a la mesa de temas (a la derecha de las materias) y de regreso, botón de volver en cada nivel, Atrás paso a paso y recuperación del desplazamiento. |
 | `test_nav` | Navegación por niveles: camino completo categorías → materias → temas → modo y de vuelta, caminos inválidos, y con un catálogo sintético de más de 200 temas: tope de losetas por lista, todos los temas alcanzables, suelo dentro de presupuesto y vista sobre el suelo en los extremos de cada lista. |
 | `test_tours` | F5: recorrido general solo con paquetes `core`, recorrido de una materia (niveles, mezcla de temas, progreso propio y fin), repaso por conjunto de paquetes, claves nuevas del guardado (con un guardado viejo), loseta "Continuar" y repaso de una materia. |
+| `test_cam_rig` | `CamRig`: los atajos de `Board` (`cam_x`, `cam_z`, `zoom`, `_t`...) y el rig no se desincronizan (ni al animarlos con un tween), pose y mezcla, vuelo de 0 s y con tween, la cámara mira al punto de mira y la memoria de las listas. |
 | `test_rounds` | Reparto en rondas (`Levels.round_sizes`), 2 columnas, límites de desplazamiento vertical, paso entre rondas con el contador acumulado y `won` una sola vez. |
 | `test_flow` | Flujo completo: menú → materias → modo → tablero → victoria → álbum, encuadre de cámara, cobertura del suelo en los extremos de las listas, contador de parejas, memoria de la posición de las listas y guardado. |
 | `test_review` | Repaso espaciado, calendario, sesión de repaso y sonidos. |

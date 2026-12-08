@@ -86,7 +86,6 @@ var mode: String = "mem"
 var active: bool = false
 var blockers: Array = []   # controles de interfaz que no deben dejar pasar toques al tablero
 var station: String = "menu"  # "menu", "cats", "subjects", "themes", "mode", "album", "help", "game" o "win"
-var menu_look_z: float = MENU_LOOK_DZ  # lo ajusta `center_menu` según la franja 2D
 var menu_station: StationMenu
 var cat_station: StationSubjects     # nivel 0 de la navegación: recorridos, categorías y "Más"
 var subject_station: StationSubjects  # nivel 1: las materias de una categoría
@@ -109,20 +108,33 @@ var tiles: Array = []
 var cols: int = 0
 var rows: int = 0
 var fit: float = 10.0   # distancia del tablero: se recalcula en `_layout` con las filas del nivel
-var zoom: float = 1.0
 var floor_cubes: FloorCubes
+var rig: CamRig                # la cámara: pose, vuelos, paneo y zoom (scripts/cam_rig.gd)
+# Atajos al estado de la cámara: `Board` conserva los nombres de siempre y el valor vive en `rig`.
+var cam_x: float:
+	get: return rig.cam_x
+	set(v): rig.cam_x = v
+var cam_z: float:
+	get: return rig.cam_z
+	set(v): rig.cam_z = v
+var zoom: float:
+	get: return rig.zoom
+	set(v): rig.zoom = v
+var _t: float:                 # mezcla del vuelo (0 = origen, 1 = estación)
+	get: return rig.mix
+	set(v): rig.mix = v
+var _settled: bool:            # la cámara ya llegó: se puede tocar
+	get: return rig.settled
+	set(v): rig.settled = v
+var _pan_v: Vector2:           # inercia del arrastre, en píxeles por segundo
+	get: return rig.pan_v
+	set(v): rig.pan_v = v
+var _fly: Tween:               # vuelo entre estaciones en curso
+	get: return rig.fly
+	set(v): rig.fly = v
 var look: WorldLook            # entorno, luces y suelo (scripts/world_look.gd)
 var fx: TileFx                 # efectos de ficha (scripts/tile_fx.gd)
-var _fly: Tween
-var _from: Dictionary = {}     # pose de la cámara al empezar un vuelo
 var _title_label: FlatLabel    # franja del título, para actualizar el contador sin rehornear la mesa
-var _view_mem: Dictionary = {} # "subjects"/"themes"/"album"/"help" -> {x, z, zoom}: dónde quedó cada lista
-var _t: float = 1.0            # mezcla del vuelo (0 = origen, 1 = estación)
-var _arc: float = 0.0          # alejamiento extra de la cámara a mitad del vuelo actual
-var _settled: bool = true      # la cámara ya llegó: se puede tocar
-var _pan_v: Vector2 = Vector2.ZERO  # inercia del arrastre, en píxeles por segundo
-var cam_x: float = 0.0
-var cam_z: float = 0.0
 var lock: bool = false
 var gen: int = 0
 var revealed: Array = []
@@ -132,7 +144,6 @@ var _rounds: Array = []       # parejas de cada ronda del nivel (Levels.round_si
 var _round: int = 0            # ronda en curso
 var _done_pairs: int = 0       # parejas de las rondas ya terminadas
 var _glide: Tween              # deslizamiento de la cámara hacia la ronda nueva
-var _intro: Tween              # acercamiento al entrar al tablero desde otra estación
 var ptrs: Dictionary = {}
 var press_tile: Tile = null
 var press_start: Vector2 = Vector2.ZERO
@@ -149,6 +160,9 @@ var warm: OmniLight3D          # lámpara cálida: acompaña al punto de mira, s
 var _warm_focus: Vector3 = Vector3.ZERO   # ficha/pareja marcada por el último toque
 var _warm_hold: float = 0.0               # segundos que falta para soltar el foco
 var _warm_offset: Vector3 = Vector3.ZERO  # desvío actual respecto al punto de mira
+
+func _init() -> void:
+	rig = CamRig.new(self)
 
 func _ready() -> void:
 	look = WorldLook.new()
@@ -395,11 +409,6 @@ func build_win(data: Dictionary) -> void:
 	win_station.build(data)
 	_refresh_floor()
 
-## Centra la mesa del menú en la franja libre entre la cabecera y los ajustes 2D.
-## `band_center` es la fracción vertical desde arriba (0 = borde superior, 1 = inferior).
-func center_menu(band_center: float) -> void:
-	menu_look_z = _menu_look_for_band(band_center)
-
 func _clear_tiles() -> void:
 	for t in tiles:
 		t.node.queue_free()
@@ -498,113 +507,14 @@ func _build_board() -> void:
 
 # ---------- Cámara y estaciones ----------
 
-func _process(delta: float) -> void:
-	_drift(delta)
-	_update_cam()
-
-## Inercia del arrastre (estaciones y tablero): sigue un poco después de soltar.
-func _drift(delta: float) -> void:
-	if _pan_v.length() < 2.0 or not ptrs.is_empty():
-		return
-	_pan(_pan_v * delta)
-	_pan_v *= exp(-7.0 * delta)
-	if _pan_v.length() < 2.0:
-		_pan_v = Vector2.ZERO
-
-## z del punto de mira que deja el marco del menú centrado en `band_center`.
-## Se resuelve por bisección porque la tapa del marco es un rectángulo en perspectiva.
-func _menu_look_for_band(band_center: float) -> float:
-	var corners: Array = menu_station.frame_corners()
-	if corners.is_empty():
-		return MENU_LOOK_DZ
-	var want: float = clampf(band_center, 0.05, 0.95)
-	var lo: float = -8.0
-	var hi: float = 2.0
-	for i in 32:
-		var mid: float = (lo + hi) * 0.5
-		if _menu_frame_frac(corners, mid) > want:
-			lo = mid   # el marco está bajo: subir la mesa (z mayor)
-		else:
-			hi = mid
-	return (lo + hi) * 0.5
-
-## Fracción vertical (0 arriba, 1 abajo) del centro del marco del menú para un z de mira.
-func _menu_frame_frac(corners: Array, look_z: float) -> float:
-	var target := Vector3(MENU_X, MENU_LOOK_Y, look_z)
-	var tan_half: float = tan(deg_to_rad(FOV * 0.5))
-	var top: float = INF
-	var bottom: float = -INF
-	for p in corners:
-		var v: Vector3 = (p as Vector3) - target
-		var y_cam: float = v.y * sin(TILT) - v.z * cos(TILT)
-		var depth: float = CamView.VIEW_DIST - v.y * cos(TILT) - v.z * sin(TILT)
-		var f: float = 0.5 - 0.5 * (y_cam / depth) / tan_half
-		top = minf(top, f)
-		bottom = maxf(bottom, f)
-	return (top + bottom) * 0.5
-
-## Pose de la estación activa: a dónde mira la cámara, a qué distancia y con cuánto balanceo.
-func _pose() -> Dictionary:
-	if station == "menu":
-		return {"target": Vector3(MENU_X, MENU_LOOK_Y, menu_look_z), "dist": CamView.VIEW_DIST, "tilt": TILT, "yaw": 0.0}
-	var st: Station = stations.get(station)
-	if st != null:
-		var p: Vector3 = st.position
-		return {
-			"target": Vector3(p.x + cam_x, p.y, p.z + cam_z),
-			"dist": st.fit_distance() / zoom,
-			"tilt": TILT,
-			"yaw": 0.0,
-		}
-	# La mesa del tablero crece hacia arriba con el título: la cámara mira un poco más allá del centro
-	return {"target": Vector3(cam_x, 0.0, cam_z - _title_extra() * 0.5), "dist": fit / zoom, "tilt": TILT, "yaw": 0.0}
-
-## Pose que se está viendo ahora mismo (a mitad de un vuelo, la mezcla).
-func _pose_now() -> Dictionary:
-	if _from.is_empty() or _t >= 1.0:
-		return _pose()
-	return _blend(_from, _pose(), _t)
-
-func _blend(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
-	return {
-		"target": (a["target"] as Vector3).lerp(b["target"] as Vector3, t),
-		"dist": lerpf(float(a["dist"]), float(b["dist"]), t),
-		"tilt": lerpf(float(a["tilt"]), float(b["tilt"]), t),
-		"yaw": lerpf(float(a["yaw"]), float(b["yaw"]), t),
-	}
-
-## Marca la ficha (o el centro de la pareja) tocada para que la lámpara se desvíe hacia ella.
-## Solo en el tablero: en las estaciones la luz sigue al punto de mira como siempre.
-func _focus_warm(at: Vector3) -> void:
-	if station != "game" or not active:
-		return
-	_warm_focus = at
-	_warm_hold = WARM_HOLD_SECS
-
-## Vuelve al centro enseguida al salir del tablero o al pasar de ronda, para no arrastrar
-## la luz hacia una ficha que ya no se ve.
-func _clear_warm() -> void:
-	_warm_focus = Vector3.ZERO
-	_warm_hold = 0.0
-	_warm_offset = Vector3.ZERO
-
+## Coloca la cámara (`CamRig`) y deja que el mundo la siga.
 func _update_cam() -> void:
-	var to: Dictionary = _pose()
-	var b: Vector2 = _pan_bounds(float(to["dist"]))
-	cam_x = clampf(cam_x, -b.x, b.x)
-	cam_z = clampf(cam_z, -b.y, b.y)
-	to = _pose()  # con el paneo ya corregido
-	var p: Dictionary = to if _t >= 1.0 else _blend(_from, to, _t)
-	var d: float = float(p["dist"])
-	var tilt: float = float(p["tilt"])
-	if _t < 1.0:
-		# Durante el vuelo la cámara se aleja y se inclina un poco más; al llegar todo vuelve al reposo.
-		d += _arc * sin(PI * _t)
-		tilt += TILT_SWING * sin(PI * _t)
-	var target: Vector3 = p["target"]
-	var yaw: float = float(p["yaw"])
-	var off := Vector3(0.0, d * cos(tilt), d * sin(tilt)).rotated(Vector3.UP, yaw)
-	cam.position = target + off
+	var v: Dictionary = rig.update()
+	_update_world(float(v["dist"]), v["target"])
+
+## Niebla, alcance de las sombras, lámpara cálida y onda del suelo siguen a la cámara.
+## `d` es la distancia de la cámara y `target` el punto de mira.
+func _update_world(d: float, target: Vector3) -> void:
 	# La niebla empieza detrás de la mesa: no la tiñe, pero difumina el fondo lejano
 	env.fog_depth_begin = d + 4.0
 	env.fog_depth_end = d + 22.0
@@ -632,115 +542,65 @@ func _update_cam() -> void:
 	# La onda de luz interna del suelo sale de la mesa mirada (también durante los vuelos).
 	if floor_cubes != null:
 		floor_cubes.set_pulse_center(target)
-	cam.look_at(target, Vector3.UP)
 
-## Límites del paneo (semiejes en X y Z) de la estación activa.
+# Delegados a `CamRig`: los nombres de siempre, para `main`, las estaciones y las pruebas.
+func _pose() -> Dictionary:
+	return rig.pose()
+
+func _pose_now() -> Dictionary:
+	return rig.pose_now()
+
 func _pan_bounds(dist: float) -> Vector2:
-	var st: Station = stations.get(station)
-	if st != null:
-		return st.pan_bounds(dist)   # las que no se recorren (menú, modo) devuelven cero
-	return _game_bounds(dist)
+	return rig.pan_bounds(dist)
 
-## Cuánto se puede desplazar la cámara en el tablero sin perder de vista la mesa: como en las listas,
-## solo en vertical mientras el ancho quepa (en horizontal solo si se acerca con el zoom).
 func _game_bounds(dist: float) -> Vector2:
-	if cols <= 0 or rows <= 0:
-		return Vector2.ZERO
-	var view: Vector2 = CamView.visible_size(get_viewport(), dist)
-	var w: float = float(cols) * ST + 0.5
-	var h: float = float(rows) * ST + 0.5 + _title_extra()
-	return Vector2(maxf((w - view.x) * 0.5, 0.0), maxf((h - view.y) * 0.5 + view.y * PAN_PAD_Y, 0.0))
+	return rig.game_bounds(dist)
 
-## Lleva la cámara de una estación a otra. `start_at` salta el principio del vuelo
-## (entre niveles basta un acercamiento corto).
-## Olvida el desplazamiento guardado de una lista: la próxima vez empieza por arriba
-## (al abrir otra materia con temas, la lista de temas no hereda el de la anterior).
-func forget_view(name: String) -> void:
-	_view_mem.erase(name)
-
+## Lleva la cámara de una estación a otra (ver `CamRig.fly_to`).
 func fly_to_station(name: String, secs: float, start_at: float = 0.0) -> void:
-	_stop_glide()  # si venimos de cambiar de ronda, su deslizamiento no debe pelear con el vuelo
-	_stop_intro()
-	_clear_warm()  # durante el vuelo la lámpara acompaña al punto de mira, no a una ficha que se va
-	if _fly != null:
-		_fly.kill()
-	_remember_view()
-	_from = _pose_now()
-	station = name
-	_apply_station_visibility(true)
-	cam_x = 0.0
-	cam_z = 0.0
-	zoom = 1.0
-	_pan_v = Vector2.ZERO
-	# Las listas largas vuelven donde el jugador las dejó (el desplazamiento se
-	# recorta solo con los límites de la mesa en `_update_cam`).
-	var mem: Dictionary = _view_mem.get(name, {})
-	if not mem.is_empty():
-		cam_x = float(mem["x"])
-		cam_z = float(mem["z"])
-		zoom = float(mem["zoom"])
-	else:
-		# Primera visita: las mesas largas (materias, temas, álbum, ayuda, victoria) empiezan por arriba;
-		# las demás devuelven 0. El tablero no es una estación del registro.
-		var target: Station = stations.get(name)
-		if target != null:
-			cam_z = target.initial_z(target.fit_distance())
-	_arc = 0.0
-	if secs > 0.0 and start_at <= 0.0:
-		var travel: float = ((_from["target"] as Vector3) - (_pose()["target"] as Vector3)).length()
-		if travel > ARC_MIN_TRAVEL:
-			_arc = minf(travel * ARC_GAIN, ARC_MAX)
-	if secs <= 0.0:
-		_t = 1.0
-		_arrive()
-		return
-	_t = clampf(start_at, 0.0, 0.95)
-	_settled = false
-	_fly = create_tween()
-	_fly.tween_property(self, "_t", 1.0, secs).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	_fly.finished.connect(_arrive)
+	rig.fly_to(name, secs, start_at)
 
-## Guarda el desplazamiento de las listas largas antes de cambiar de estación.
-func _remember_view() -> void:
-	var st: Station = stations.get(station)
-	if st == null or not st.remembers_view():
-		return
-	_view_mem[station] = {"x": cam_x, "z": cam_z, "zoom": zoom}
+## Olvida el desplazamiento guardado de una lista (ver `CamRig.forget_view`).
+func forget_view(name: String) -> void:
+	rig.forget_view(name)
 
-## Fin del vuelo: la mesa de destino queda sola y el tablero se limpia recién ahora,
-## así el mundo no se vacía antes de que la cámara se vaya.
-func _arrive() -> void:
-	_settled = true
-	_apply_station_visibility()
-	if station != "game" and not tiles.is_empty():
-		stop()
-	elif station == "game" and active and zoom < _game_rest_zoom() - 0.01:
-		# El vuelo llega a la distancia de las estaciones; recién acá la cámara se acerca al tablero.
-		_zoom_to_rest()
+## Centra la mesa del menú en la franja libre entre la cabecera y los ajustes 2D.
+func center_menu(band_center: float) -> void:
+	rig.center_menu(band_center)
 
-## Zoom del tablero en reposo: `VIEW_DIST` dividido por la distancia de juego (dentro del rango táctil).
 func _game_rest_zoom() -> float:
-	return clampf(CamView.VIEW_DIST / maxf(GAME_VIEW_DIST, 0.1), ZOOM_MIN, ZOOM_MAX)
+	return rig.game_rest_zoom()
 
-## Efecto de entrada al tablero: acerca la cámara hasta el encuadre de juego mientras arranca
-## por la primera fila. Mientras corre, la pantalla no responde (el gesto cortaría la animación).
 func _zoom_to_rest() -> void:
-	_stop_intro()
-	var rest: float = _game_rest_zoom()
-	var top: float = -_game_bounds(fit / rest).y
-	_settled = false
-	_intro = create_tween().set_parallel(true)
-	_intro.tween_property(self, "zoom", rest, INTRO_SECS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_intro.tween_property(self, "cam_x", 0.0, INTRO_SECS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_intro.tween_property(self, "cam_z", top, INTRO_SECS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_intro.finished.connect(func() -> void: _settled = true)
+	rig.zoom_to_rest()
 
-## Corta el acercamiento de entrada (al salir del tablero) y devuelve el control de la pantalla.
 func _stop_intro() -> void:
-	if _intro != null and _intro.is_valid():
-		_intro.kill()
-		_settled = true
-	_intro = null
+	rig.stop_intro()
+
+func _pan(delta: Vector2) -> void:
+	rig.pan(delta)
+
+func _zoom_by(f: float) -> void:
+	rig.zoom_by(f)
+
+func _process(delta: float) -> void:
+	rig.drift(delta)
+	_update_cam()
+
+## Marca la ficha (o el centro de la pareja) tocada para que la lámpara se desvíe hacia ella.
+## Solo en el tablero: en las estaciones la luz sigue al punto de mira como siempre.
+func _focus_warm(at: Vector3) -> void:
+	if station != "game" or not active:
+		return
+	_warm_focus = at
+	_warm_hold = WARM_HOLD_SECS
+
+## Vuelve al centro enseguida al salir del tablero o al pasar de ronda, para no arrastrar
+## la luz hacia una ficha que ya no se ve.
+func _clear_warm() -> void:
+	_warm_focus = Vector3.ZERO
+	_warm_hold = 0.0
+	_warm_offset = Vector3.ZERO
 
 ## Mantiene ambas mesas visibles durante el vuelo para que el cambio de estación
 ## se lea como un recorrido continuo, y oculta la inactiva al llegar.
@@ -754,15 +614,6 @@ func _apply_station_visibility(keep_stations_visible: bool = false) -> void:
 	for t in tiles:
 		t.node.visible = in_game
 	_refresh_floor()
-
-func _pan(delta: Vector2) -> void:
-	var h: float = maxf(get_viewport().get_visible_rect().size.y, 1.0)
-	var upp: float = 2.0 * float(_pose()["dist"]) * tan(deg_to_rad(FOV * 0.5)) / h
-	cam_x -= delta.x * upp
-	cam_z -= delta.y * upp
-
-func _zoom_by(f: float) -> void:
-	zoom = clampf(zoom * f, ZOOM_MIN, ZOOM_MAX)
 
 ## Huecos del suelo: una mesa por estación (menú, materias y tablero).
 ## Hasta dónde debe llegar el suelo: las listas largas (materias y álbum) crecen con cada paquete
