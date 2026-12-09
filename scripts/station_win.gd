@@ -190,6 +190,4 @@ func clear_rect() -> Rect2:
 func tap(pos: Vector2, cam: Camera3D) -> void:
 	var p: Plaque = Pick3D.plaque(tiles, cam, pos)
 	if p != null and p.key == "next":
-		p.press()
-		sfx.emit("tap")
-		next.emit()
+		tap_plaque(p, func() -> void: next.emit())

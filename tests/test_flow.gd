@@ -59,10 +59,15 @@ func _grid_2_pairs(tiles: Array) -> bool:
 					return false
 	return true
 
-## Toca una loseta de la mesa de modo, como haría el jugador.
+## Toca una loseta de la mesa de modo, como haría el jugador. La acción llega después
+## del hundido (`Station.TAP_DELAY`): usar `_tap_done()` antes de comprobar el estado.
 func _choose_mode(main: Node, key: String) -> void:
 	var t: Plaque = _mode_tile(main, key)
 	main.board.mode_station.tap(main.board.cam.unproject_position(t.global_position), main.board.cam)
+
+## Espera a que el gesto de una loseta ejecute su acción.
+func _tap_done() -> void:
+	await create_timer(Station.TAP_DELAY + 0.1).timeout
 
 func _init() -> void:
 	_run()
@@ -142,7 +147,7 @@ func _run() -> void:
 	var general_tile: Plaque = mtiles[1]
 	var gspot: Vector2 = main.board.cam.unproject_position(general_tile.global_position)
 	main.board.menu_station.tap(gspot, main.board.cam)
-	await process_frame
+	await _tap_done()
 	check(main.state == main.S.MODE and main.board.station == "mode" and main.ui.mode_screen.visible, "el recorrido general abre el paso ¿Cómo quieres jugar?")
 	check(main.board.mode_station.tiles.size() == 2, "el paso de modo muestra las dos losetas")
 	check(str(Progress.data["mode"]) == "mem", "tocar un destino del menú no cambia el modo")
@@ -153,7 +158,7 @@ func _run() -> void:
 	var help_tile: Plaque = mtiles[2]
 	var hspot: Vector2 = main.board.cam.unproject_position(help_tile.global_position)
 	main.board.menu_station.tap(hspot, main.board.cam)
-	await process_frame
+	await _tap_done()
 	check(main.state == main.S.HELP and main.board.station == "help" and main.ui.hud_bar.visible, "la loseta Cómo jugar abre la estación de ayuda")
 	check(main.board.help_station.labels.size() == 9, "la ayuda muestra dos cabeceras, los cuatro pasos y los tres pies de demo")
 	check(main.board.help_station._tables.size() == 2, "la ayuda tiene una mesa de título y otra de instrucciones")
@@ -175,7 +180,7 @@ func _run() -> void:
 	await process_frame
 	check(main.state == main.S.MODE and main.board.tiles.is_empty(), "preparar la partida no reparte fichas todavía")
 	_choose_mode(main, "mem")
-	await process_frame
+	await _tap_done()
 	check(main.board.tiles.size() == 6 and main.board.mode == "mem" and main.ui.hud_bar.visible, "nivel 1: 3 parejas")
 	check(str(main.board.game_title.get("sub", "")).ends_with("Memoria"), "el título de la mesa del tablero muestra el modo elegido")
 	await _solve(main, 0.8)
@@ -233,7 +238,7 @@ func _run() -> void:
 	var wbtn: Plaque = main.board.win_station.tiles[0]
 	var wspot: Vector2 = main.board.cam.unproject_position(wbtn.global_position)
 	main.board.win_station.tap(wspot, main.board.cam)
-	await process_frame
+	await _tap_done()
 	check(Progress.level() == 2 and main.state == main.S.GAME, "tocar la loseta dorada sigue al nivel 2 sin volver a preguntar el modo")
 	await process_frame
 	check(Progress.level() == 2 and main.board.tiles.size() == 8 and main.board.mode == "mem", "avanza al nivel 2 (4 parejas) conservando Memoria")
@@ -265,6 +270,7 @@ func _run() -> void:
 	if mat_tile != null:
 		var mat_spot: Vector2 = main.board.cam.unproject_position(mat_tile.global_position)
 		main.board.theme_station.tap(mat_spot, main.board.cam)
+		await _tap_done()
 	check(main.state == main.S.MODE and main.cur_sid == "mat" and main.board.tiles.is_empty(), "tocar una materia gratuita abre el paso de modo")
 	main._on_back()
 	await process_frame
@@ -293,7 +299,7 @@ func _run() -> void:
 	var gen0: int = main.board.gen
 	_choose_mode(main, "assoc")
 	_choose_mode(main, "mem")   # un rebote no debe cambiar el modo ni reiniciar
-	await process_frame
+	await _tap_done()
 	check(main.state == main.S.GAME and main.cur_sid == "mat" and not main.board.tiles.is_empty() and main.board.mode == "assoc", "elegir Asociación inicia el nivel de la materia")
 	check(main.board.gen == gen0 + 1, "un doble toque en el paso de modo no reinicia la partida")
 	main._go_subjects()
@@ -310,7 +316,7 @@ func _run() -> void:
 	await process_frame
 	check(main.state == main.S.MODE and main.cur_sid == "qui", "Química también pasa por el paso de modo")
 	_choose_mode(main, "assoc")
-	await process_frame
+	await _tap_done()
 	check(main.board.tiles.size() == 6 and main.board.mode == "assoc" and main.cur_sid == "qui", "materia Química, nivel 1 (3 parejas)")
 	await _solve(main, 0.05)
 	await create_timer(2.8).timeout
@@ -325,7 +331,7 @@ func _run() -> void:
 	await process_frame
 	check(main.state == main.S.MODE, "el último nivel también pide el modo al empezar")
 	_choose_mode(main, "assoc")
-	await process_frame
+	await _tap_done()
 	check(main.board.tiles.size() == 8 and main.board.progress_total == 8 and main.cur_last, "último nivel de la materia (8 parejas en 2 rondas de 4)")
 	await _solve(main, 0.05)
 	await create_timer(2.5).timeout

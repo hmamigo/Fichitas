@@ -74,7 +74,7 @@ func _run() -> void:
 			mem_tile = t
 	var mspot: Vector2 = main.board.cam.unproject_position(mem_tile.global_position)
 	main.board.mode_station.tap(mspot, main.board.cam)
-	await process_frame
+	await create_timer(Station.TAP_DELAY + 0.1).timeout
 	check(main.cur_review and main.state == main.S.GAME, "entra en la sesión de repaso")
 	check(main.board.tiles.size() == 8, "4 parejas pendientes = 8 fichas")
 	check(str(main.board.game_title.get("name", "")) == "Repaso", "el título de la mesa del tablero dice Repaso")

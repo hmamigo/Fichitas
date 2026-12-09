@@ -37,6 +37,27 @@ func clear_rects() -> Array:
 func tap(_pos: Vector2, _cam: Camera3D) -> void:
 	pass
 
+## Pausa entre el toque y su acción. Deja ver el hundido de la loseta: la acción rehace
+## la estación destino en el mismo cuadro y ese tirón (cientos de ms en el móvil) consumía
+## la animación entera. En el taller no se notaba porque los botones no ejecutan la acción.
+const TAP_DELAY := 0.10
+var _tapping := false
+
+## Gesto de una loseta: la hunde, suena y recién ejecuta `action` cuando el hundido ya se vio.
+## Un segundo toque mientras tanto se ignora (el gesto está en curso) y, si mientras se
+## espera el jugador ya se fue de esta mesa (Atrás), la acción no se ejecuta.
+func tap_plaque(p: Plaque, action: Callable) -> void:
+	if _tapping or p == null:
+		return
+	_tapping = true
+	p.press()
+	sfx.emit("tap")
+	await get_tree().create_timer(TAP_DELAY).timeout
+	_tapping = false
+	var board: Board = get_parent() as Board
+	if is_inside_tree() and board != null and board.stations.get(board.station) == self:
+		action.call()
+
 ## ¿Recuerda el desplazamiento y el zoom al cambiar de estación (`Board._view_mem`)?
 func remembers_view() -> bool:
 	return false

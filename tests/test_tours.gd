@@ -127,7 +127,7 @@ func _run() -> void:
 	check(main._pending_detail() == "Recorrido de Matemáticas · Nivel 1", "el rótulo del modo dice qué se va a jugar (%s)" % main._pending_detail())
 	var tile: Plaque = _mode_tile(main, "mem")
 	main.board.mode_station.tap(main.board.cam.unproject_position(tile.global_position), main.board.cam)
-	await process_frame
+	await create_timer(Station.TAP_DELAY + 0.1).timeout
 	check(main.state == main.S.GAME and str(main.board.game_title.get("name", "")) == "Recorrido de Matemáticas", "la mesa del tablero lleva 'Recorrido de Matemáticas'")
 	check(Progress.has_last() and Progress.last_sid() == ":tour:matematicas", "la partida queda como última sesión")
 	main._on_won()

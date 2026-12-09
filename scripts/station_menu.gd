@@ -108,9 +108,11 @@ func tap(pos: Vector2, cam: Camera3D) -> void:
 	var p: Plaque = Pick3D.plaque(tiles, cam, pos)
 	if p == null:
 		return
-	p.press()
-	sfx.emit("tap")
-	match p.key:
+	tap_plaque(p, func() -> void: _open(p.key))
+
+## Acción de cada loseta, una vez que el gesto ya se vio.
+func _open(key: String) -> void:
+	match key:
 		"subjects":
 			open_subjects.emit()
 		"general":

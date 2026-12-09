@@ -88,6 +88,4 @@ func tap(pos: Vector2, cam: Camera3D) -> void:
 	var p: Plaque = Pick3D.plaque(tiles, cam, pos)
 	if p == null:
 		return
-	p.press()
-	sfx.emit("tap")
-	chosen.emit(p.key)
+	tap_plaque(p, func() -> void: chosen.emit(p.key))

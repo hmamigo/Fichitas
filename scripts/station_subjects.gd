@@ -142,12 +142,10 @@ func tap(pos: Vector2, cam: Camera3D) -> void:
 	var p: Plaque = Pick3D.plaque(tiles, cam, pos)
 	if p == null:
 		return
-	p.press()
-	sfx.emit("tap")
 	if p.info != "":
-		info.emit(p.info)
+		tap_plaque(p, func() -> void: info.emit(p.info))
 		return
-	chosen.emit(p.key)
+	tap_plaque(p, func() -> void: chosen.emit(p.key))
 
 ## Recuerda dónde quedó la vista al salir (`Board._view_mem`).
 func remembers_view() -> bool:
