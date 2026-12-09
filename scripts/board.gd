@@ -1,3 +1,7 @@
+# Fichitas — juego 3D de fichas para aprender jugando.
+# Copyright (C) 2026 Hernán Manuel Amigo
+# GPL-3.0-or-later: software libre, sin garantía. Ver LICENSE o <https://www.gnu.org/licenses/>.
+
 class_name Board
 extends Node3D
 ## Tablero 3D: escena, cámara casi cenital (zoom y paneo, sin rotación), entrada táctil/ratón
@@ -15,7 +19,7 @@ static var TILT := 0.35     # inclinación de la cámara en radianes (0,3 ≈ 17
 static var FOV := 35.0
 # La distancia de la cámara es única para todas las estaciones y el tablero (`CamView.VIEW_DIST`).
 # `fit` es solo esa distancia en el tablero; `_pose()` la divide por el zoom.
-# Las estaciones van en fila a lo largo de X: ayuda, menú, categorías, materias, temas, modo (o álbum),
+# Las estaciones van en fila a lo largo de X: acerca de, ayuda, menú, categorías, materias, temas, modo (o álbum),
 # tablero (en el origen) y victoria. Categorías -> materias -> temas -> modo avanzan siempre hacia
 # la derecha (un nivel de la navegación por cada estación, ver `main._go_subjects`). Tras un tema viene
 # la "hoja": el modo si se va a jugar, o la mesa de parejas del paquete (álbum) si se va a mirar. Las dos
@@ -30,6 +34,7 @@ const CATS_X := -4 * STATION_GAP    # categorías: a la izquierda de las materia
 const MENU_X := -5 * STATION_GAP    # menú: a la izquierda de las categorías
 const ALBUM_X := MODE_X             # álbum de un paquete: en el lugar del modo (la "hoja" de la navegación)
 const HELP_X := -6 * STATION_GAP    # cómo jugar: a la izquierda del menú
+const ABOUT_X := -7 * STATION_GAP   # acerca de (licencia y créditos): a la izquierda de la ayuda
 const WIN_X := STATION_GAP            # nivel completado: a la derecha del tablero
 const MENU_LOOK_Y := -0.2             # altura del punto de mira del menú
 const MENU_LOOK_DZ := -0.2            # z de partida; `center_menu` la ajusta al hueco 2D
@@ -85,7 +90,7 @@ class Tile:
 var mode: String = "mem"
 var active: bool = false
 var blockers: Array = []   # controles de interfaz que no deben dejar pasar toques al tablero
-var station: String = "menu"  # "menu", "cats", "subjects", "themes", "mode", "album", "help", "game" o "win"
+var station: String = "menu"  # "menu", "cats", "subjects", "themes", "mode", "album", "help", "about", "game" o "win"
 var menu_station: StationMenu
 var cat_station: StationSubjects     # nivel 0 de la navegación: recorridos, categorías y "Más"
 var subject_station: StationSubjects  # nivel 1: las materias de una categoría
@@ -93,6 +98,7 @@ var theme_station: StationSubjects   # los temas de una materia con temas: su pr
 var mode_station: StationMode
 var album_station: StationAlbum
 var help_station: StationHelp
+var about_station: StationAbout
 var win_station: StationWin
 var stations: Dictionary = {}   # nombre de la estación -> Station, en el orden en que se crearon (ver `_add_station`)
 var game_title: Dictionary = {}   # {name, sub, icon, color}: rótulo sobre la mesa del tablero ({} = sin franja)
@@ -192,6 +198,7 @@ func _ready() -> void:
 	mode_station = _add_station("mode", StationMode.new(), MODE_X) as StationMode
 	album_station = _add_station("album", StationAlbum.new(), ALBUM_X) as StationAlbum
 	help_station = _add_station("help", StationHelp.new(), HELP_X) as StationHelp
+	about_station = _add_station("about", StationAbout.new(), ABOUT_X) as StationAbout
 	win_station = _add_station("win", StationWin.new(), WIN_X) as StationWin
 	get_viewport().size_changed.connect(_layout)
 
@@ -402,6 +409,11 @@ func build_album(data: Array, with_category: bool = true) -> void:
 ## Ayuda "¿Cómo se juega?": rótulos planos y fichas de ejemplo animadas (`pairs`: dos parejas).
 func build_help(pairs: Array = []) -> void:
 	help_station.build(pairs)
+	_refresh_floor()
+
+## "Acerca de": copyright, licencia y créditos, en rótulos planos.
+func build_about() -> void:
+	about_station.build()
 	_refresh_floor()
 
 ## Nivel completado: construye las losetas de la estación de victoria.

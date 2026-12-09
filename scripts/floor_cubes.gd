@@ -1,3 +1,7 @@
+# Fichitas — juego 3D de fichas para aprender jugando.
+# Copyright (C) 2026 Hernán Manuel Amigo
+# GPL-3.0-or-later: software libre, sin garantía. Ver LICENSE o <https://www.gnu.org/licenses/>.
+
 class_name FloorCubes
 extends Node3D
 ## Suelo de cubos de colores y distintas profundidades: un solo MultiMesh (una llamada de dibujo).
@@ -26,11 +30,11 @@ static var RISE_START := 1.2   # distancia a la mesa desde la que empieza a crec
 static var RISE_END := 7.0     # a partir de esta distancia ya no cambia ni la altura ni el color
 static var CLEAR_MARGIN := 0.4 # margen de las mesas (el hueco real de cada una más este margen)
 # Cobertura en UNIDADES DEL MUNDO. Debe cubrir lo que ve la cámara en todas las estaciones
-# (Board: ayuda en -60, menú en -50, categorías en -40, materias en -30, temas en -20,
+# (Board: acerca de en -70, ayuda en -60, menú en -50, categorías en -40, materias en -30, temas en -20,
 # modo o álbum en -10, tablero en 0, victoria en +10) también
 # en sus extremos de paneo: la mesa de materias mide ~±20 en Z y la del álbum ~±26, y la vista
 # llega unos 6 más allá; en pantalla apaisada o ultra ancha asoma más a los lados. Hay margen de sobra.
-const X_MIN := -70        # borde izquierdo (más allá de la ayuda, la estación más a la izquierda)
+const X_MIN := -80        # borde izquierdo (más allá de "acerca de", la estación más a la izquierda)
 const X_MAX := 30         # borde derecho (más allá de la estación de victoria)
 # Profundidad MÍNIMA hacia el fondo (−Z) y hacia la cámara (+Z). Las listas largas (materias y álbum)
 # crecen con cada paquete nuevo, así que `Board` mide hasta dónde ve la cámara en sus extremos y

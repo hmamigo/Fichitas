@@ -1,7 +1,11 @@
+# Fichitas — juego 3D de fichas para aprender jugando.
+# Copyright (C) 2026 Hernán Manuel Amigo
+# GPL-3.0-or-later: software libre, sin garantía. Ver LICENSE o <https://www.gnu.org/licenses/>.
+
 extends Node
 ## Orquestador: menús, niveles y guardado. El tablero y la interfaz solo emiten señales.
 
-enum S { MENU, SUBJECTS, MODE, GAME, WIN, ALBUM, HELP }
+enum S { MENU, SUBJECTS, MODE, GAME, WIN, ALBUM, HELP, ABOUT }
 const COMING := ["Historia", "Más materias"]
 const TOUR := ":tour:"             # id de sesión: recorrido de una materia con temas (":tour:<id de la materia>")
 const GROUP_REVIEW := ":review:"   # id de loseta: repaso de una materia (":review:<id de la materia>")
@@ -61,6 +65,7 @@ func _ready() -> void:
 	board.menu_station.open_subjects.connect(_go_subjects)
 	board.menu_station.open_help.connect(_go_help)
 	board.menu_station.open_album.connect(_go_album)
+	board.menu_station.open_about.connect(_go_about)
 	board.cat_station.chosen.connect(_on_subject)
 	board.cat_station.info.connect(ui.toast)
 	board.subject_station.chosen.connect(_on_subject)
@@ -463,6 +468,13 @@ func _help_pairs() -> Array:
 		p = packs[0]
 	return Packs.hydrate((p["pairs"] as Array).slice(0, 2)) if not p.is_empty() else []
 
+## Acerca de: copyright, licencia y créditos, en rótulos planos a la izquierda de la ayuda.
+func _go_about() -> void:
+	state = S.ABOUT
+	board.build_about()
+	ui.show_about()
+	board.fly_to_station("about", 0.9 if board.station != "about" else 0.0)
+
 ## Álbum: se navega el mismo árbol que en Materias (categorías → materias → temas) y la "hoja" es la
 ## mesa de parejas de un paquete, con las dominadas boca arriba. Así la mesa nunca tiene más de las
 ## parejas de un paquete (60 como máximo) y el suelo de cubos no crece con el catálogo.
@@ -795,7 +807,7 @@ func _on_back() -> void:
 				_close_level()
 			else:
 				_go_menu()
-		S.HELP:
+		S.HELP, S.ABOUT:
 			_go_menu()
 		S.ALBUM:
 			if not ui.close_fact():

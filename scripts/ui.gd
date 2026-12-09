@@ -1,3 +1,7 @@
+# Fichitas — juego 3D de fichas para aprender jugando.
+# Copyright (C) 2026 Hernán Manuel Amigo
+# GPL-3.0-or-later: software libre, sin garantía. Ver LICENSE o <https://www.gnu.org/licenses/>.
+
 class_name GameUI
 extends CanvasLayer
 ## Pantallas 2D: menú, materias, barra de juego y dato curioso. Solo dibuja y emite señales.
@@ -568,14 +572,14 @@ func _build_menu() -> void:
 
 	var m := MarginContainer.new()
 	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_register_margin(m, 30)
+	_register_margin(m, 16)
 	menu.add_child(m)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 6)
 	m.add_child(v)
 	# Logotipo con halo cálido y balanceo lento.
 	var logo_wrap := Control.new()
-	logo_wrap.custom_minimum_size = Vector2(210, 210)
+	logo_wrap.custom_minimum_size = Vector2(186, 186)
 	logo_wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	logo_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(logo_wrap)
@@ -584,7 +588,7 @@ func _build_menu() -> void:
 	_menu_logo.texture = UiTheme.logo(165)
 	_menu_logo.custom_minimum_size = Vector2(165, 165)
 	_menu_logo.size = Vector2(165, 165)
-	_menu_logo.position = Vector2(22, 22)
+	_menu_logo.position = Vector2(10, 10)
 	_logo_base = _menu_logo.position
 	_menu_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_menu_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -840,6 +844,11 @@ func show_album() -> void:
 
 ## La ayuda es una mesa de la escena 3D: la capa 2D solo lleva el botón de volver.
 func show_help() -> void:
+	hide_all()
+	hud_bar.visible = true
+
+## "Acerca de": solo la barra superior con Atrás; la información está en la mesa 3D.
+func show_about() -> void:
 	hide_all()
 	hud_bar.visible = true
 

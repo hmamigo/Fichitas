@@ -1,6 +1,10 @@
+# Fichitas — juego 3D de fichas para aprender jugando.
+# Copyright (C) 2026 Hernán Manuel Amigo
+# GPL-3.0-or-later: software libre, sin garantía. Ver LICENSE o <https://www.gnu.org/licenses/>.
+
 class_name Station
 extends Node3D
-## Base de las mesas del mundo (menú, listas, modo, álbum, ayuda y victoria).
+## Base de las mesas del mundo (menú, listas, modo, álbum, ayuda, acerca de y victoria).
 ## `Board` las trata a todas igual a través de este contrato: las guarda en su registro
 ## (`Board.stations`, por nombre) y de ahí saca la pose de la cámara, los límites de paneo,
 ## la visibilidad, los huecos del suelo y el toque, sin una rama por estación.

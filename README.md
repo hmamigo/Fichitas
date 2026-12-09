@@ -38,13 +38,14 @@ No hay pantallas 2D que se cambian. Todo ocurre sobre el mismo suelo de cubos de
 
 | Estación | Qué es |
 |---|---|
-| **Menú** | Vista lejana, con el logo, el lema y una mesa "Menú principal" con las opciones: materias, recorrido general, cómo jugar y álbum. |
+| **Menú** | Vista lejana, con el logo, el lema y una mesa "Menú principal" con las opciones: materias, recorrido general, cómo jugar, álbum y acerca de. |
 | **Materias** | Se navega por niveles, y cada nivel es una mesa a la derecha de la anterior: **categorías** (Peques, Exploradores y Nerds como losetas grandes, además de los recorridos y "Más"), **materias** de la categoría y **temas** de la materia. Se hace zoom y se recorre a mano, igual que en el tablero; cada lista recuerda dónde quedaste. |
 | **Modo** | Paso "¿Cómo quieres jugar?": dos losetas grandes, Memoria y Asociación. La partida empieza al tocar una. |
 | **Tablero** | La partida, con su título (materia, nivel y modo) y el avance ("1 de 3") sobre la mesa. La cámara baja hasta la posición de juego. |
 | **Nivel completado** | Mesa a la derecha del tablero, estilo álbum: cabecera, "Dominadas X de Y", todas las parejas del nivel y el botón de seguir; se recorre en vertical. |
 | **Álbum de datos curiosos** | Se llega por categoría, materia y tema; la última mesa tiene las fichas del paquete (iguales a las del juego, cada pareja agrupada) y la cámara se mueve en vertical. Comparte lugar con el paso de modo. |
 | **Cómo jugar** | Dos mesas a la izquierda del menú: una con el título y otra con cuatro pasos numerados (elegir qué practicar, elegir el modo, recorrer la mesa y sumar niveles) en rótulos planos. El modo lleva dos demos animadas (Memoria y Asociación) y el recorrido una tercera de paneo y zoom, cada una con su pie de texto. |
+| **Acerca de** | Una mesa a la izquierda de la ayuda, con rótulos planos: qué es Fichitas, copyright, licencia GPL-3.0, "sin garantía" y dónde leer la licencia completa. Solo informa. |
 
 La cámara no rota libremente: solo hace zoom y se desplaza. Todas las estaciones comparten una única distancia de cámara (`CamView.VIEW_DIST`, ajustable desde el taller); el tablero de juego conserva su encuadre según las filas del nivel.
 
@@ -54,7 +55,7 @@ La cámara no rota libremente: solo hace zoom y se desplaza. Todas las estacione
 - Fichas cuadradas de esquinas redondeadas, como pines esmaltados, con bisel metálico fino en ambas caras.
 - Filo dorado, placas color crema y marco azul en el tablero. Esta misma estética se usa en el menú, el paso de modo, las materias, "Nivel completado", el álbum y la ayuda. Lo que se toca es una loseta dorada con relieve; los títulos y datos van planos sobre la mesa, y la barra superior solo lleva el botón de volver. El menú no tiene pie de texto: solo el logo, el título, el lema y los ajustes.
 - Cada grupo de materias tiene su mesa con el marco de su color, y los iconos son a color.
-- El suelo son cubos de colores de distinta profundidad (grandes y medianos), ya con relieve pegado a las mesas y cada vez más profundos hacia los lados. Las mesas flotan sobre ellos, y todos se mezclan con el color del fondo para no competir con las fichas. Son cajas simples (~5 200 instancias), pensadas para móviles antiguos.
+- El suelo son cubos de colores de distinta profundidad (grandes y medianos), ya con relieve pegado a las mesas y cada vez más profundos hacia los lados. Las mesas flotan sobre ellos, y todos se mezclan con el color del fondo para no competir con las fichas. Son cajas simples (~6 700 instancias), pensadas para móviles antiguos.
 
 ## Contenido
 
@@ -172,7 +173,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ```
 
-La GPL-3.0 pide que quien recibe el APK pueda obtener el código fuente correspondiente y una copia de la licencia. Conviene publicar este repositorio (o dar acceso a él) junto con la descarga del juego.
+La GPL-3.0 pide que quien recibe el APK pueda obtener el código fuente correspondiente y una copia de la licencia. Conviene publicar este repositorio (o dar acceso a él) junto con la descarga del juego. Dentro del juego, la loseta **Acerca de** del menú muestra el copyright, la licencia y el enlace para leerla completa.
 
 Los recursos de terceros conservan su licencia y no se relicencian:
 

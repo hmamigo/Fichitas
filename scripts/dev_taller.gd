@@ -1,3 +1,7 @@
+# Fichitas — juego 3D de fichas para aprender jugando.
+# Copyright (C) 2026 Hernán Manuel Amigo
+# GPL-3.0-or-later: software libre, sin garantía. Ver LICENSE o <https://www.gnu.org/licenses/>.
+
 extends Node
 ## Taller de desarrollo: el mundo real con contenido de mentira y un panel de perillas
 ## para ajustar el encuadre, el tamaño de las mesas y el suelo sin exportar el juego.
@@ -31,13 +35,14 @@ const STATION_SCRIPTS := {
 	"StationAlbum": ["album", "win"],
 	"StationWin": ["win"],
 	"StationHelp": ["help"],
+	"StationAbout": ["about"],
 }
 ## Perillas de `layout` que no necesitan reconstruir la estación: el tablero solo se re-encuadra.
 const LIVE_LAYOUT := ["Board.GAME_VIEW_DIST"]
 ## Estaciones del taller, en el orden del panel. También se usan para el botón de repetir vuelo.
 const STATIONS := [["menu", "Menú"], ["cats", "Categorías"], ["subjects", "Materias"],
 	["themes", "Temas"], ["mode", "Modo"], ["game", "Tablero"], ["album", "Álbum"],
-	["help", "Ayuda"], ["win", "Victoria"]]
+	["help", "Ayuda"], ["about", "Acerca de"], ["win", "Victoria"]]
 const FLY_SECS := 0.9     # duración del vuelo entre estaciones, como `main` (0,85–0,95 s)
 ## Tamaños de partida para ver una ronda (6), el paso entre rondas (14) y un nivel largo (24).
 const PAIR_CHOICES := [6, 14, 24]
@@ -210,6 +215,8 @@ func _go(name: String, secs: float = 0.0) -> void:
 			board.build_album(_album_data())
 		"help":
 			board.build_help(_game_pairs.slice(0, 2))
+		"about":
+			board.build_about()
 		"win":
 			board.build_win(_win_data())
 	board.fly_to_station(name, secs)

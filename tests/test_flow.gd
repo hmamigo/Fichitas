@@ -1,3 +1,7 @@
+# Fichitas — juego 3D de fichas para aprender jugando.
+# Copyright (C) 2026 Hernán Manuel Amigo
+# GPL-3.0-or-later: software libre, sin garantía. Ver LICENSE o <https://www.gnu.org/licenses/>.
+
 extends SceneTree
 ## Flujo completo (menús, paso de modo, niveles, guardado): godot --headless --path . --script res://tests/test_flow.gd
 
@@ -117,6 +121,9 @@ func _run() -> void:
 		fbottom = maxf(fbottom, sy)
 	var fcenter: float = (ftop + fbottom) * 0.5 / main.get_viewport().get_visible_rect().size.y
 	check(absf(fcenter - band) < 0.01, "la mesa del menú queda centrada en la franja 2D")
+	var band_top: float = main.ui._menu_subtitle.get_global_rect().end.y
+	var band_bottom: float = main.ui._menu_opts.get_global_rect().position.y
+	check(ftop >= band_top and fbottom <= band_bottom, "la mesa del menú entra entera en la franja entre el título y los ajustes")
 	var mtiles: Array = main.board.menu_station.tiles
 	var menu_stack_ok: bool = true
 	for i in mtiles.size():
@@ -126,14 +133,15 @@ func _run() -> void:
 			menu_stack_ok = menu_stack_ok and tile.position.z > (mtiles[i - 1] as Plaque).position.z
 	check(menu_stack_ok, "las acciones del menú son rectangulares y forman una sola columna vertical")
 	var menu_keys: Array = mtiles.map(func(t: Plaque) -> String: return t.key)
-	check(menu_keys == ["subjects", "general", "help", "album"], "el menú ofrece materias, recorrido general, cómo jugar y álbum (%s)" % str(menu_keys))
+	check(menu_keys == ["subjects", "general", "help", "album", "about"], "el menú ofrece materias, recorrido general, cómo jugar, álbum y acerca de (%s)" % str(menu_keys))
 	var mx: float = main.board.menu_station.position.x
 	var sx: float = main.board.subject_station.position.x
 	var dx: float = main.board.mode_station.position.x
 	var same_z: bool = is_zero_approx(main.board.menu_station.position.z) and is_zero_approx(main.board.subject_station.position.z) and is_zero_approx(main.board.mode_station.position.z)
 	var ax: float = main.board.album_station.position.x
 	var hx: float = main.board.help_station.position.x
-	check(hx < mx and mx < sx and sx < dx and dx < 0.0 and same_z and is_equal_approx(ax, dx) and is_zero_approx(main.board.album_station.position.z) and is_zero_approx(main.board.help_station.position.z), "las estaciones están en fila en X: ayuda, menú, materias, modo (con el álbum en su lugar) y tablero")
+	var abx: float = main.board.about_station.position.x
+	check(abx < hx and hx < mx and mx < sx and sx < dx and dx < 0.0 and same_z and is_equal_approx(ax, dx) and is_zero_approx(main.board.album_station.position.z) and is_zero_approx(main.board.help_station.position.z) and is_zero_approx(main.board.about_station.position.z), "las estaciones están en fila en X: acerca de, ayuda, menú, materias, modo (con el álbum en su lugar) y tablero")
 	var cx: float = main.board.cat_station.position.x
 	var tx: float = main.board.theme_station.position.x
 	check(mx < cx and cx < sx and sx < tx and tx < dx and is_equal_approx(sx - cx, 10.0) and is_equal_approx(tx - sx, 10.0) and is_equal_approx(dx - tx, 10.0) and is_zero_approx(main.board.cat_station.position.z), "categorías, materias, temas y modo avanzan hacia la derecha, de 10 en 10")
@@ -175,6 +183,31 @@ func _run() -> void:
 	main._on_back()
 	await process_frame
 	check(main.state == main.S.MENU and main.board.station == "menu", "Atrás desde la ayuda vuelve al menú")
+	# "Acerca de" es otra estación de solo lectura: copyright, licencia y créditos.
+	main._go_menu()
+	await process_frame
+	main.board.fly_to_station("menu", 0.0)
+	main.board.center_menu(main.ui.menu_band_center())
+	main.board._update_cam()
+	var about_tile: Plaque = main.board.menu_station.tiles[4]
+	var aspot: Vector2 = main.board.cam.unproject_position(about_tile.global_position)
+	main.board.menu_station.tap(aspot, main.board.cam)
+	await _tap_done()
+	check(main.state == main.S.ABOUT and main.board.station == "about" and main.ui.hud_bar.visible,
+		"la loseta Acerca de abre la estación de licencia y créditos")
+	check(main.board.about_station.labels.size() == 6 and main.board.about_station.rows.size() == 5,
+		"Acerca de muestra la cabecera y cinco rótulos planos")
+	await create_timer(1.1).timeout
+	var avps: Vector2 = main.get_viewport().get_visible_rect().size
+	var afloor_ok: bool = true
+	for acorner in [Vector2.ZERO, Vector2(avps.x, 0.0), Vector2(0.0, avps.y), avps]:
+		var ag: Vector3 = main.board._ground_point(acorner)
+		afloor_ok = afloor_ok and ag.x >= FloorCubes.X_MIN and ag.x <= FloorCubes.X_MAX \
+			and ag.z >= -main.board.floor_cubes.z_far and ag.z <= main.board.floor_cubes.z_near
+	check(afloor_ok, "las cuatro esquinas de la vista de Acerca de caen sobre el suelo de cubos")
+	main._on_back()
+	await process_frame
+	check(main.state == main.S.MENU and main.board.station == "menu", "Atrás desde Acerca de vuelve al menú")
 	print("Recorrido general (memoria)")
 	main._play("")
 	await process_frame
