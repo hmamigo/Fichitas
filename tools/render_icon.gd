@@ -1,3 +1,7 @@
+# Fichitas — juego 3D de fichas para aprender jugando.
+# Copyright (C) 2026 Hernán Manuel Amigo
+# GPL-3.0-or-later: software libre, sin garantía. Ver LICENSE o <https://www.gnu.org/licenses/>.
+
 extends SceneTree
 ## Rasteriza los SVG del icono a PNG con el propio Godot (mismo motor de SVG que usa al importar):
 ##   godot --headless --path . --script res://tools/render_icon.gd

@@ -1,3 +1,7 @@
+# Fichitas — juego 3D de fichas para aprender jugando.
+# Copyright (C) 2026 Hernán Manuel Amigo
+# GPL-3.0-or-later: software libre, sin garantía. Ver LICENSE o <https://www.gnu.org/licenses/>.
+
 extends SceneTree
 ## F5: recorrido y repaso por materia, "Continuar" y recorrido general solo con paquetes `core`:
 ## godot --headless --path . --script res://tests/test_tours.gd

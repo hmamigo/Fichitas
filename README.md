@@ -152,10 +152,31 @@ Por ahora el juego no tiene materias premium, códigos de desbloqueo, publicidad
 
 ## Licencia
 
-Todavía no hay una licencia definida para el código del juego: todos los derechos reservados por el autor.
+Fichitas es **software libre** y se distribuye bajo la **GNU General Public License, versión 3 o posterior** (GPL-3.0-or-later). El texto completo está en [`LICENSE`](LICENSE).
 
-Los recursos de terceros conservan sus licencias:
+```text
+Fichitas — juego 3D de fichas para aprender jugando
+Copyright (C) 2026 Hernán Manuel Amigo
 
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+```
+
+La GPL-3.0 pide que quien recibe el APK pueda obtener el código fuente correspondiente y una copia de la licencia. Conviene publicar este repositorio (o dar acceso a él) junto con la descarga del juego.
+
+Los recursos de terceros conservan su licencia y no se relicencian:
+
+- Motor **Godot 4.7.2**: licencia MIT, compatible con la GPL-3.0.
 - Iconos de `assets/icons/`: @icons, licencia MIT (ver `assets/icons/LICENSE.txt`).
-- Fuentes Nunito y Baloo 2: SIL Open Font License 1.1 (ver `fonts/LICENSE-*.txt`).
-- Ilustraciones de `packs/ani/`, `packs/contar/`, `packs/colores/`, `packs/formas/` y `packs/mama/` e iconos a color de `assets/emoji/`: Noto Emoji (Google), Apache License 2.0 (ver `packs/ani/LICENSE.txt`, `assets/emoji/LICENSE.txt` y los `LICENSE-Apache-2.0.txt` de cada carpeta).
+- Fuentes Nunito y Baloo 2: SIL Open Font License 1.1 (ver `fonts/LICENSE-*.txt`). Los archivos de fuente son obras separadas y siguen bajo OFL.
+- Ilustraciones de `packs/ani/`, `packs/contar/`, `packs/colores/`, `packs/formas/` y `packs/mama/` e iconos a color de `assets/emoji/`: Noto Emoji (Google), Apache License 2.0, compatible con la GPL-3.0 (ver `packs/ani/LICENSE.txt`, `assets/emoji/LICENSE.txt` y los `LICENSE-Apache-2.0.txt` de cada carpeta).

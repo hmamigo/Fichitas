@@ -1,3 +1,7 @@
+# Fichitas — juego 3D de fichas para aprender jugando.
+# Copyright (C) 2026 Hernán Manuel Amigo
+# GPL-3.0-or-later: software libre, sin garantía. Ver LICENSE o <https://www.gnu.org/licenses/>.
+
 extends SceneTree
 ## Suelo de cubos: godot --headless --path . --script res://tests/test_floor.gd
 ## (en headless Godot no guarda las transformaciones del MultiMesh: se prueban los datos propios del

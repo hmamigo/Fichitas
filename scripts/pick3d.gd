@@ -1,3 +1,7 @@
+# Fichitas — juego 3D de fichas para aprender jugando.
+# Copyright (C) 2026 Hernán Manuel Amigo
+# GPL-3.0-or-later: software libre, sin garantía. Ver LICENSE o <https://www.gnu.org/licenses/>.
+
 class_name Pick3D
 extends RefCounted
 ## Toques sobre piezas planas del mundo: se lanza un rayo desde la cámara y se

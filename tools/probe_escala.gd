@@ -1,3 +1,7 @@
+# Fichitas — juego 3D de fichas para aprender jugando.
+# Copyright (C) 2026 Hernán Manuel Amigo
+# GPL-3.0-or-later: software libre, sin garantía. Ver LICENSE o <https://www.gnu.org/licenses/>.
+
 extends SceneTree
 ## Sonda de escala: mide cuánto pesan hoy las listas (categorías y la mesa de un paquete del Álbum), el
 ## suelo de cubos y la carga de paquetes, y compara con el modelo anterior del Álbum (todo el catálogo en
