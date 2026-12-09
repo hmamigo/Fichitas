@@ -20,17 +20,35 @@ func _run() -> void:
 	root.add_child(ui)
 	await process_frame
 	ui.show_menu({"sound": true, "vib": false, "vib_visible": true})
-	check(ui.sound_btn.text == "Sonido: sí", "el control anuncia que el sonido está activado")
-	check(ui.vib_btn.text == "Vibración: no", "el control anuncia que la vibración está desactivada")
+	check(ui.sound_btn.button_pressed and ui.sound_btn.accessibility_name == "Sonido: activado",
+		"el ícono de sonido anuncia que está activado")
+	check(not ui.vib_btn.button_pressed and ui.vib_btn.accessibility_name == "Vibración: desactivado",
+		"el ícono de vibración anuncia que está desactivada")
+	ui.show_menu({"sound": true, "vib": false, "vib_visible": false})
+	check(not (ui.vib_btn.get_parent() as Control).visible,
+		"sin vibración disponible se oculta la loseta entera, no solo su botón")
+	ui.show_menu({"sound": true, "vib": false, "vib_visible": true})
+	check((ui.vib_btn.get_parent() as Control).visible, "en el móvil la loseta de vibración se muestra")
+	var sound_face: Control = ui.sound_btn.get_parent().get_child(0)
+	var on_col: Color = (sound_face.get_theme_stylebox("panel") as StyleBoxFlat).bg_color
+	var sound_icon: TextureRect = ui.sound_btn.get_parent().get_meta("icon_rect")
+	var icon_on: Texture2D = sound_icon.texture
 	ui.sound_btn.button_pressed = false
-	check(ui.sound_btn.text == "Sonido: no", "la etiqueta de sonido se actualiza al desactivarlo")
+	check(ui.sound_btn.accessibility_name == "Sonido: desactivado", "el estado del sonido se actualiza al desactivarlo")
+	check(sound_icon.texture != icon_on, "el ícono del sonido cambia al apagarlo")
+	var off_col: Color = (sound_face.get_theme_stylebox("panel") as StyleBoxFlat).bg_color
+	check(on_col != off_col, "la loseta del ajuste cambia de color según su estado")
 	ui.vib_btn.button_pressed = true
-	check(ui.vib_btn.text == "Vibración: sí", "la etiqueta de vibración se actualiza al activarla")
-	# Calidad táctil: tamaño cómodo, relieve al pulsar y estado deshabilitado definido.
+	check(ui.vib_btn.accessibility_name == "Vibración: activado", "el estado de la vibración se actualiza al activarla")
+	check(ui.about_btn != null and ui.about_btn.accessibility_name == "Acerca de",
+		"el menú tiene el ícono Acerca de, sin texto a la vista")
+	# Calidad táctil: tamaño cómodo y relieve al pulsar.
 	check(ui.hud_back_button.get_parent().custom_minimum_size.y >= 112,
 		"el botón de volver tiene un objetivo táctil cómodo")
-	check(ui.sound_btn.custom_minimum_size.y >= 104,
-		"los ajustes tienen un objetivo táctil cómodo")
+	check(ui.sound_btn.get_parent().custom_minimum_size.y >= 104,
+		"los íconos de los ajustes tienen un objetivo táctil cómodo")
+	check(ui.about_btn.get_parent().custom_minimum_size.y >= 104,
+		"el ícono Acerca de tiene un objetivo táctil cómodo")
 	var back_tile: Control = ui.hud_back_button.get_parent()
 	var up_box := back_tile.get_theme_stylebox("panel") as StyleBoxFlat
 	ui.hud_back_button.button_down.emit()
@@ -47,8 +65,5 @@ func _run() -> void:
 	await create_timer(0.16).timeout
 	check(is_zero_approx(face.position.y), "la cara del botón vuelve al soltar")
 	check(back_tile.get_theme_stylebox("panel") == up_box, "el botón de volver recupera el relieve al soltar")
-	var pill_disabled := ui.sound_btn.get_theme_stylebox("disabled")
-	check(pill_disabled != null and not (pill_disabled is StyleBoxEmpty),
-		"los ajustes tienen un estado deshabilitado definido")
 	print("Resultado: %s" % ("TODO OK" if fails == 0 else "%d fallos" % fails))
 	quit(0 if fails == 0 else 1)

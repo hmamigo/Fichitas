@@ -35,8 +35,6 @@ const BLUE := Color("3b82f6")
 const BLUE_DARK := Color("21539f")
 const CREAM := Color("fffdf7")
 const ALT_BG := Color("dfe9ff")
-const PILL_BG := Color("e8eefc")
-const PILL_LINE := Color("c3cff0")
 const HUD_BG := Color(1, 1, 1, 0.92)
 const DIM := Color(0.06, 0.11, 0.26, 0.42)
 const LOCKED := Color("c4cbd9")
@@ -437,21 +435,6 @@ static func build() -> Theme:
 	# Variante "Gold": acción principal del menú, a juego con el logotipo
 	th.set_type_variation("Gold", "Button")
 	_button(th, "Gold", GOLD, flat, down, GOLD_INK)
-	# Variante "Pill": opción de un grupo, rellena cuando está activa
-	th.set_type_variation("Pill", "Button")
-	var soft := PILL_BG
-	var line := PILL_LINE
-	th.set_stylebox("normal", "Pill", box(soft, line, 7, 11, 11, 30, 0, 12, 0.22))
-	th.set_stylebox("hover", "Pill", box(soft.lightened(0.35), line, 7, 11, 11, 30, 0, 12, 0.22))
-	# Al pulsar, texto e icono bajan 7 px dentro de la misma pastilla (el rectángulo táctil no se mueve).
-	th.set_stylebox("pressed", "Pill", box(BLUE_DARK, Color("173d78"), 3, 18, 6, 30, 0, 5, 0.22))
-	th.set_stylebox("hover_pressed", "Pill", box(BLUE_DARK.lightened(0.08), Color("173d78"), 3, 18, 6, 30, 0, 5, 0.22))
-	th.set_stylebox("disabled", "Pill", box(Color("eef1f7"), Color("d5dbe8"), 4, 11, 11, 30, 0, 8, 0.14))
-	th.set_stylebox("focus", "Pill", focus_box())
-	_colors(th, "Pill", INK)
-	th.set_color("font_pressed_color", "Pill", Color.WHITE)
-	th.set_color("font_hover_pressed_color", "Pill", Color.WHITE)
-	th.set_color("font_disabled_color", "Pill", INK_SOFT)
 	th.set_color("font_color", "Label", INK)
 	# Barra de desplazamiento fina y redondeada, sin flechas
 	var none := ImageTexture.create_from_image(Image.create_empty(2, 2, false, Image.FORMAT_RGBA8))

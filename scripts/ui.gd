@@ -10,11 +10,17 @@ extends CanvasLayer
 signal back_pressed
 signal sound_toggled(on: bool)
 signal vib_toggled(on: bool)
+signal about_pressed
 signal sfx(name: String)
 
 # Objetivos táctiles y relieve de los botones 2D (píxeles lógicos del lienzo de 960; ver AGENTS.md).
 const BACK_H := 112       # antes 104
 const TOGGLE_H := 104     # antes 92
+const ICON_PX := 54       # icono dentro de las losetas de sonido, vibración y acerca de
+# Cara de esas losetas: azul claro cuando el ajuste está activo, crema apagada cuando no.
+const TOGGLE_ON_FACE := Color("cfe6ff")
+const TOGGLE_OFF_FACE := Color("efe9db")
+const ABOUT_FACE := Color("ffe1d2")
 # Ficha esmaltada: filo inferior más grueso y sombra más larga para que se lea el volumen.
 const ENAMEL_BOTTOM := 16  # antes 14
 const ENAMEL_SHADOW := 26  # antes 22
@@ -25,8 +31,9 @@ const ENAMEL_PRESS_DROP := 14  # bajada visual de la cara al pulsar (px lógicos
 var hud_bar: Control
 var hud_back_button: Button   # el botón, no la franja entera: solo él bloquea toques del tablero
 var menu: Control
-var sound_btn: Button
+var sound_btn: Button   # íconos del menú: sonido, vibración y acerca de (abajo a la izquierda)
 var vib_btn: Button
+var about_btn: Button
 var subjects: Control
 var mode_screen: Control
 var toast_label: Label
@@ -50,7 +57,7 @@ var _menu_logo_glow: TextureRect
 var _menu_title_wrap: Control
 var _menu_title_glow: TextureRect
 var _menu_subtitle: Control
-var _menu_opts: Control
+var _menu_icons: Control   # fila de íconos del menú (sonido, vibración y acerca de)
 var _menu_deco: Array = []
 var _menu_title_tiles: Array = []
 var _menu_tween: Tween
@@ -203,44 +210,57 @@ func _gold_panel(parent: Control, width: int, pad: int = 30) -> VBoxContainer:
 	face.add_child(v)
 	return v
 
-## Interruptor de ajustes: pastilla que se rellena cuando está activa.
-## `icon_on`/`icon_off` se tiñen según el estado (blanco al estar activo).
-func _toggle(text: String, icon_on: String, icon_off: String, parent: Control) -> Button:
-	var b := Button.new()
-	b.text = text
+## Loseta de solo icono (los ajustes del menú y "Acerca de"): la cara lleva el icono y el
+## aro dorado hace de botón. `label` es el nombre accesible, porque no hay texto a la vista.
+func _icon_tile(icon_name: String, face_col: Color, label: String, out_button: Array) -> Control:
+	var tile := _enamel_tile(Vector2(TOGGLE_H, TOGGLE_H), face_col, 8)
+	var face := tile.get_child(0) as Control
+	var icon := TextureRect.new()
+	icon.texture = UiTheme.icon(icon_name, ICON_PX)
+	icon.custom_minimum_size = Vector2(ICON_PX, ICON_PX)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.add_child(icon)
+	tile.set_meta("icon_rect", icon)
+	out_button.append(_tile_button(tile, label))
+	return tile
+
+## Ajuste del menú con forma de loseta de icono: el estado se ve en el dibujo (altavoz con
+## o sin sonido, teléfono vibrando o quieto) y en el color de la cara.
+func _icon_toggle(icon_on: String, icon_off: String, label: String, parent: Control) -> Button:
+	var out: Array = []
+	parent.add_child(_icon_tile(icon_off, TOGGLE_OFF_FACE, label, out))
+	var b: Button = out[0] as Button
 	b.toggle_mode = true
-	b.theme_type_variation = "Pill"
-	b.custom_minimum_size = Vector2(0, TOGGLE_H)
-	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.add_theme_constant_override("h_separation", 10)
-	b.add_theme_font_size_override("font_size", UiTheme.T_SMALL)
 	b.set_meta("icon_on", icon_on)
 	b.set_meta("icon_off", icon_off)
-	b.set_meta("label_on", text + ": sí")
-	b.set_meta("label_off", text + ": no")
-	b.toggled.connect(func(on: bool) -> void: _paint_toggle(b, on))
-	parent.add_child(b)
+	b.set_meta("label", label)
+	b.toggled.connect(func(on: bool) -> void: _paint_icon_toggle(b, on))
 	return b
 
-func _paint_toggle(b: Button, on: bool) -> void:
+func _paint_icon_toggle(b: Button, on: bool) -> void:
+	var tile: Control = b.get_parent() as Control
+	var icon: TextureRect = _meta_or(tile, "icon_rect")
 	var icon_name: String = str(b.get_meta("icon_on" if on else "icon_off"))
-	b.text = str(b.get_meta("label_on" if on else "label_off"))
-	var tex: ImageTexture = UiTheme.icon(icon_name, 34, UiTheme.INK)
-	# Activa, la pastilla es azul: el icono a color va sobre un círculo claro para que se vea
-	b.icon = _chip(tex, 46) if on and tex != null else tex
+	if icon != null:
+		icon.texture = UiTheme.icon(icon_name, ICON_PX)
+	_recolor_face(tile, TOGGLE_ON_FACE if on else TOGGLE_OFF_FACE)
+	b.accessibility_name = "%s: %s" % [str(b.get_meta("label")), "activado" if on else "desactivado"]
+	b.tooltip_text = b.accessibility_name
 
-## Icono centrado sobre un círculo blanco de diámetro `size`.
-func _chip(tex: ImageTexture, size: int) -> ImageTexture:
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	var c: float = float(size) * 0.5
-	for y in size:
-		for x in size:
-			var d: float = Vector2(float(x) + 0.5, float(y) + 0.5).distance_to(Vector2(c, c))
-			img.set_pixel(x, y, Color(1, 1, 1, clampf(c - d, 0.0, 1.0) * 0.95))
-	var icon_img: Image = tex.get_image()
-	var off: int = (size - icon_img.get_width()) / 2
-	img.blend_rect(icon_img, Rect2i(0, 0, icon_img.get_width(), icon_img.get_height()), Vector2i(off, off))
-	return ImageTexture.create_from_image(img)
+## Recolorea la cara de una loseta esmaltada sin tocar su relieve (también el estado pulsado).
+func _recolor_face(tile: Control, col: Color) -> void:
+	var face: Control = _meta_or(tile, "press_face")
+	var boxes: Array = []
+	for key in ["face_up", "face_down"]:
+		var box := (_meta_or(tile, key) as StyleBoxFlat).duplicate() as StyleBoxFlat
+		box.bg_color = col
+		box.border_color = col.lightened(0.55)
+		tile.set_meta(key, box)
+		boxes.append(box)
+	if face != null:
+		face.add_theme_stylebox_override("panel", boxes[0] as StyleBoxFlat)
 
 ## Punto de color del modo: blanco cuando la pastilla está activa.
 func _star_icon(size: int, col: Color) -> TextureRect:
@@ -336,6 +356,34 @@ func _enamel_tile(min_size: Vector2, face_col: Color, pad_h: int = 0, radius: in
 	rim.resized.connect(func() -> void: rim.pivot_offset = rim.size * 0.5)
 	return rim
 
+## Botón transparente que cubre una ficha esmaltada: suena, hunde la loseta al pulsar y la
+## suelta al soltar. `label` es el nombre accesible (las losetas de icono no llevan texto).
+func _tile_button(tile: Control, label: String, on_press: Callable = Callable()) -> Button:
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_ALL  # estilo vacío: navegable sin recuadro visible
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.accessibility_name = label
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("focus", UiTheme.focus_box())
+	b.pressed.connect(func() -> void:
+		sfx.emit("tap")
+		if on_press.is_valid():
+			on_press.call())
+	b.mouse_entered.connect(func() -> void: _juice_scale(tile, 1.02, 0.12))
+	b.mouse_exited.connect(func() -> void:
+		_juice_scale(tile, 1.0, 0.16)
+		_tile_press(tile, false))
+	b.button_down.connect(func() -> void:
+		_juice_scale(tile, 0.98, 0.08)
+		_tile_press(tile, true))
+	b.button_up.connect(func() -> void:
+		_juice_scale(tile, 1.0, 0.14)
+		_tile_press(tile, false))
+	tile.add_child(b)  # sobre toda la ficha, no solo sobre el contenido
+	return b
+
 ## Botón de volver: ficha esmaltada con un botón transparente encima que cubre toda la ficha.
 func _back_tile(text: String, out_button: Array) -> Control:
 	var back_tile := _enamel_tile(Vector2(0, BACK_H), Color("dfeaff"), 16)
@@ -355,27 +403,7 @@ func _back_tile(text: String, out_button: Array) -> Control:
 	btxt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	brow.add_child(btxt)
 	bface.add_child(brow)
-	var back := Button.new()
-	back.flat = true
-	back.focus_mode = Control.FOCUS_ALL  # estilo vacío: navegable sin recuadro visible
-	back.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		back.add_theme_stylebox_override(st, StyleBoxEmpty.new())
-	back.add_theme_stylebox_override("focus", UiTheme.focus_box())
-	back.pressed.connect(func() -> void:
-		sfx.emit("tap")
-		back_pressed.emit())
-	back.mouse_entered.connect(func() -> void: _juice_scale(back_tile, 1.02, 0.12))
-	back.mouse_exited.connect(func() -> void:
-		_juice_scale(back_tile, 1.0, 0.16)
-		_tile_press(back_tile, false))
-	back.button_down.connect(func() -> void:
-		_juice_scale(back_tile, 0.98, 0.08)
-		_tile_press(back_tile, true))
-	back.button_up.connect(func() -> void:
-		_juice_scale(back_tile, 1.0, 0.14)
-		_tile_press(back_tile, false))
-	back_tile.add_child(back)  # sobre toda la ficha, no solo sobre el texto
+	var back := _tile_button(back_tile, text, back_pressed.emit)
 	out_button.append(back)
 	return back_tile
 
@@ -572,14 +600,14 @@ func _build_menu() -> void:
 
 	var m := MarginContainer.new()
 	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_register_margin(m, 16)
+	_register_margin(m, 30)
 	menu.add_child(m)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
+	v.add_theme_constant_override("separation", 10)
 	m.add_child(v)
 	# Logotipo con halo cálido y balanceo lento.
 	var logo_wrap := Control.new()
-	logo_wrap.custom_minimum_size = Vector2(186, 186)
+	logo_wrap.custom_minimum_size = Vector2(210, 210)
 	logo_wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	logo_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(logo_wrap)
@@ -588,7 +616,7 @@ func _build_menu() -> void:
 	_menu_logo.texture = UiTheme.logo(165)
 	_menu_logo.custom_minimum_size = Vector2(165, 165)
 	_menu_logo.size = Vector2(165, 165)
-	_menu_logo.position = Vector2(10, 10)
+	_menu_logo.position = Vector2(22, 22)
 	_logo_base = _menu_logo.position
 	_menu_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_menu_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -612,28 +640,20 @@ func _build_menu() -> void:
 	gap_mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	gap_mid.size_flags_stretch_ratio = 2.0
 	v.add_child(gap_mid)
-	# Ajustes: una pastilla translúcida bajo las losetas 3D del menú
-	var opts_pill := PanelContainer.new()
-	opts_pill.add_theme_stylebox_override("panel", UiTheme.box(Color("fffdf7"), Color("e6d6a6"), 4, 10, 10, 28, 0, 10, 0.30))
-	opts_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	opts_pill.custom_minimum_size = Vector2(560, 0)
-	v.add_child(opts_pill)
-	_menu_opts = opts_pill
-	var opts := HBoxContainer.new()
-	opts.alignment = BoxContainer.ALIGNMENT_CENTER
-	opts.add_theme_constant_override("separation", 12)
-	opts_pill.add_child(opts)
-	sound_btn = _toggle("Sonido", "speaker", "speaker_mute", opts)
-	sound_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Acciones chicas abajo a la izquierda: solo íconos en losetas esmaltadas.
+	var corner := HBoxContainer.new()
+	corner.add_theme_constant_override("separation", 14)
+	v.add_child(corner)
+	_menu_icons = corner
+	sound_btn = _icon_toggle("speaker", "speaker_mute", "Sonido", corner)
 	sound_btn.toggled.connect(func(on: bool) -> void: sound_toggled.emit(on))
-	sound_btn.pressed.connect(func() -> void: sfx.emit("tap"))
-	_juice(sound_btn)
-	vib_btn = _toggle("Vibración", "rumble_phone", "mobile_phone", opts)
-	vib_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vib_btn = _icon_toggle("rumble_phone", "mobile_phone", "Vibración", corner)
 	vib_btn.toggled.connect(func(on: bool) -> void: vib_toggled.emit(on))
-	vib_btn.pressed.connect(func() -> void: sfx.emit("tap"))
-	_juice(vib_btn)
-	# La capa es solo texto: los toques van a las losetas 3D (menos los ajustes)
+	var about_out: Array = []
+	corner.add_child(_icon_tile("book", ABOUT_FACE, "Acerca de", about_out))
+	about_btn = about_out[0] as Button
+	about_btn.pressed.connect(func() -> void: about_pressed.emit())
+	# La capa es solo texto: los toques van a las losetas 3D (menos estos íconos)
 	_pass_through(menu)
 
 func _build_subjects() -> void:
@@ -789,11 +809,11 @@ func _on_fact_dim_input(e: InputEvent) -> void:
 ## inferior del subtítulo al superior de la pastilla de ajustes. `Board.center_menu()`
 ## encuadra la mesa 3D ahí, así queda centrada en cualquier proporción de pantalla.
 func menu_band_center() -> float:
-	if menu == null or _menu_subtitle == null or _menu_opts == null or menu.size.y < 1.0:
+	if menu == null or _menu_subtitle == null or _menu_icons == null or menu.size.y < 1.0:
 		return 0.5
 	var origin: float = menu.get_global_rect().position.y
 	var top: float = _menu_subtitle.get_global_rect().end.y - origin
-	var bottom: float = _menu_opts.get_global_rect().position.y - origin
+	var bottom: float = _menu_icons.get_global_rect().position.y - origin
 	if bottom <= top:
 		return 0.5
 	return clampf((top + bottom) * 0.5 / menu.size.y, 0.05, 0.95)
@@ -804,10 +824,12 @@ func show_menu(opts: Dictionary = {}) -> void:
 	var snd: bool = bool(opts.get("sound", true))
 	var vb: bool = bool(opts.get("vib", true))
 	sound_btn.set_pressed_no_signal(snd)
-	_paint_toggle(sound_btn, snd)
-	vib_btn.visible = bool(opts.get("vib_visible", false))
+	_paint_icon_toggle(sound_btn, snd)
+	# La vibración solo existe en el móvil: se oculta la loseta entera, no solo el botón.
+	var vib_tile: Control = vib_btn.get_parent() as Control
+	vib_tile.visible = bool(opts.get("vib_visible", false))
 	vib_btn.set_pressed_no_signal(vb)
-	_paint_toggle(vib_btn, vb)
+	_paint_icon_toggle(vib_btn, vb)
 	menu.visible = true
 	_layout_menu_deco()
 	_animate_menu()

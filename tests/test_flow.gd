@@ -122,8 +122,8 @@ func _run() -> void:
 	var fcenter: float = (ftop + fbottom) * 0.5 / main.get_viewport().get_visible_rect().size.y
 	check(absf(fcenter - band) < 0.01, "la mesa del menú queda centrada en la franja 2D")
 	var band_top: float = main.ui._menu_subtitle.get_global_rect().end.y
-	var band_bottom: float = main.ui._menu_opts.get_global_rect().position.y
-	check(ftop >= band_top and fbottom <= band_bottom, "la mesa del menú entra entera en la franja entre el título y los ajustes")
+	var band_bottom: float = main.ui._menu_icons.get_global_rect().position.y
+	check(ftop >= band_top and fbottom <= band_bottom, "la mesa del menú entra entera en la franja entre el título y los íconos")
 	var mtiles: Array = main.board.menu_station.tiles
 	var menu_stack_ok: bool = true
 	for i in mtiles.size():
@@ -133,7 +133,7 @@ func _run() -> void:
 			menu_stack_ok = menu_stack_ok and tile.position.z > (mtiles[i - 1] as Plaque).position.z
 	check(menu_stack_ok, "las acciones del menú son rectangulares y forman una sola columna vertical")
 	var menu_keys: Array = mtiles.map(func(t: Plaque) -> String: return t.key)
-	check(menu_keys == ["subjects", "general", "help", "album", "about"], "el menú ofrece materias, recorrido general, cómo jugar, álbum y acerca de (%s)" % str(menu_keys))
+	check(menu_keys == ["subjects", "general", "help", "album"], "el menú ofrece materias, recorrido general, cómo jugar y álbum (%s)" % str(menu_keys))
 	var mx: float = main.board.menu_station.position.x
 	var sx: float = main.board.subject_station.position.x
 	var dx: float = main.board.mode_station.position.x
@@ -186,15 +186,12 @@ func _run() -> void:
 	# "Acerca de" es otra estación de solo lectura: copyright, licencia y créditos.
 	main._go_menu()
 	await process_frame
-	main.board.fly_to_station("menu", 0.0)
-	main.board.center_menu(main.ui.menu_band_center())
-	main.board._update_cam()
-	var about_tile: Plaque = main.board.menu_station.tiles[4]
-	var aspot: Vector2 = main.board.cam.unproject_position(about_tile.global_position)
-	main.board.menu_station.tap(aspot, main.board.cam)
-	await _tap_done()
+	check(main.ui.about_btn != null and main.ui.about_btn.accessibility_name == "Acerca de",
+		"el menú tiene el ícono Acerca de abajo a la izquierda")
+	main.ui.about_btn.pressed.emit()
+	await process_frame
 	check(main.state == main.S.ABOUT and main.board.station == "about" and main.ui.hud_bar.visible,
-		"la loseta Acerca de abre la estación de licencia y créditos")
+		"el ícono Acerca de abre la estación de licencia y créditos")
 	check(main.board.about_station.labels.size() == 6 and main.board.about_station.rows.size() == 5,
 		"Acerca de muestra la cabecera y cinco rótulos planos")
 	await create_timer(1.1).timeout

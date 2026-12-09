@@ -4,16 +4,16 @@
 
 class_name StationMenu
 extends Station
-## Mesa del menú: las cinco acciones principales (materias, recorrido general, cómo jugar,
-## álbum y acerca de) como losetas 3D. Los modos de juego ya no viven acá: se eligen en la
+## Mesa del menú: las cuatro acciones principales (materias, recorrido general, cómo
+## jugar y álbum) como losetas 3D. Los modos de juego ya no viven acá: se eligen en la
 ## estación `StationMode`, justo antes de empezar la partida.
-## El resto del menú (logotipo, título y ajustes) sigue siendo una capa 2D encima.
+## El resto del menú (logotipo, título y los íconos de sonido, vibración y acerca de)
+## sigue siendo una capa 2D encima.
 
 signal open_subjects
 signal play_general
 signal open_help
 signal open_album
-signal open_about
 
 # Patrón de las losetas: se relee de `Cards` en cada `build()` para poder ajustarlo en vivo.
 var CARD_W: float = Cards.TILE_W
@@ -51,8 +51,6 @@ func build(level: int) -> void:
 			"bg": Color("d6f3e0"), "ink": Color("1d6b45")},
 		{"key": "album", "title": "Álbum", "sub": "Tus parejas dominadas", "icon": "cuaderno",
 			"bg": Color("e3d7ff"), "ink": Color("4b3a9a")},
-		{"key": "about", "title": "Acerca de", "sub": "Licencia y créditos", "icon": "book",
-			"bg": Color("ffe1d2"), "ink": Color("7a3a1d")},
 	]
 	var head: float = LABEL_H + GAP
 	var h: float = float(defs.size()) * CARD_H + float(defs.size() - 1) * GAP + head
@@ -128,5 +126,3 @@ func _open(key: String) -> void:
 			open_help.emit()
 		"album":
 			open_album.emit()
-		"about":
-			open_about.emit()

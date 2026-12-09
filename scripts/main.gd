@@ -65,7 +65,6 @@ func _ready() -> void:
 	board.menu_station.open_subjects.connect(_go_subjects)
 	board.menu_station.open_help.connect(_go_help)
 	board.menu_station.open_album.connect(_go_album)
-	board.menu_station.open_about.connect(_go_about)
 	board.cat_station.chosen.connect(_on_subject)
 	board.cat_station.info.connect(ui.toast)
 	board.subject_station.chosen.connect(_on_subject)
@@ -80,6 +79,7 @@ func _ready() -> void:
 	board.win_station.next.connect(_on_next)
 	ui.sound_toggled.connect(_on_sound)
 	ui.vib_toggled.connect(_on_vib)
+	ui.about_pressed.connect(_go_about)
 	get_viewport().size_changed.connect(_on_view_resized)
 	_go_menu()
 
