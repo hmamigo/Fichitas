@@ -127,7 +127,7 @@ func _run() -> void:
 	g.zoom = 3.0
 	g.cam_z = bottom
 	g._next_round()
-	g._down(1, Vector2(100, 100))
+	g.input.down(1, Vector2(100, 100))
 	await process_frame   # la ronda 3 es más corta: la cámara se ajusta una vez a sus límites
 	await process_frame
 	var kept: float = g.cam_z

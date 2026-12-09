@@ -1,6 +1,6 @@
 # Plan: partir `board.gd`
 
-Estado: **propuesta aprobada (8 de diciembre de 2026)**. Pasos 1 y 2 hechos (ver abajo); pasos 3 y 4 pendientes.
+Estado: **propuesta aprobada (8 de diciembre de 2026)**. Pasos 1 a 3 hechos (ver abajo); paso 4 pendiente.
 
 ## Diagnóstico (medido sobre `main` a3cf113)
 
@@ -28,7 +28,7 @@ Los últimos commits que lo tocaron son experimentos visuales (lámpara que sigu
 
 1. **Entorno y efectos** (**hecho**, sin cambios visibles): `world_look.gd` (entorno, luces, cielo, suelo cercano y lejano) y `tile_fx.gd` (chispas, destello, brillo, sacudida). ~370 líneas.
 2. **Cámara** (**hecho**, `cam_rig.gd`: pose, mezcla, vuelos, límites de paneo y memoria de la vista). Las pruebas leen `board.cam_z`, `zoom`, `station` y `_t`, así que `Board` los mantiene como propiedades que delegan.
-3. **Entrada** (`board_input.gd`: toques, arrastre, pellizco e inercia).
+3. **Entrada** (**hecho**, `board_input.gd`: toques, arrastre, pellizco e inercia).
 4. **Reglas** (`board_game.gd`: rondas, modos, fichas). Es lo más enredado: comparte estado con la entrada (`ptrs`, `tiles`, `lock`, `sel`) y casi todas las pruebas llaman a `_tap`, `_rounds` o `_next_round`.
 
 Criterio de cierre de cada paso: `godot --headless --path . --script res://tests/<prueba>.gd` en verde para todas las pruebas y el aspecto igual en el móvil.
@@ -49,3 +49,13 @@ Criterio de cierre de cada paso: `godot --headless --path . --script res://tests
 - `_update_cam` se partió en dos: `CamRig.update()` mueve la cámara y devuelve `{dist, target}`; `Board._update_world(d, target)` actualiza niebla, alcance de las sombras, lámpara cálida y onda del suelo. Esa parte es candidata a pasar a `WorldLook` más adelante (la lámpara que sigue al toque depende de `station` y `active`, que siguen en `Board`).
 - Deuda declarada: `CamRig` consulta a `Board` (`host.station`, `host.stations`, `host.tiles`, `host.fit`, `host.cols`/`rows`, `host.ptrs`, `host._title_extra()`). Es un acoplamiento a propósito; desaparece al hacer los pasos 3 y 4.
 - Pendiente del autor: mirar en el móvil los vuelos entre estaciones (arco y balanceo), el acercamiento al entrar al tablero, el deslizamiento entre rondas, el paneo con inercia, el zoom de dos dedos, y que las listas recuerden dónde las dejaste.
+
+## Paso 3: resultado
+
+- `scripts/board_input.gd` (`BoardInput`, objeto de `Board`): `handle(e)` (toque, arrastre, rueda y ratón), `down`, `move`, `up`, bloqueo por controles 2D y toque en estaciones. Se llevó el estado de los gestos (`ptrs`, `press_tile`, `press_start`, `last_pos`, `moved`, `pinch_d`).
+- `board.gd` pasó de **929 a 826 líneas** (de 1 402 al empezar: -576, un 41 %). `_unhandled_input` quedó con las teclas de depuración de la luz y delega en `input.handle`. El código movido es el mismo salvo los prefijos (`host.`, `host.rig.`): se comprobó línea por línea.
+- Se quedan en `Board`: `_ground_point` y `_tile_at` (el rayo contra el plano y la ficha bajo el dedo, que pertenecen a las reglas y se mueven en el paso 4) y `blockers` (lo asigna `main`).
+- Cambió una prueba: `test_rounds` llama a `g.input.down(...)` en vez de `g._down(...)`. Las demás pasan sin cambios.
+- Se agregó `tests/test_board_input.gd`, con eventos táctiles reales. No existía ninguna prueba de gestos; se comprobó que detecta errores rompiendo a propósito el código (umbral de arrastre, guarda del vuelo, bloqueo por controles y zoom del pellizco) y la guarda del vuelo no estaba cubierta hasta entonces: se agregó.
+- Deuda declarada: `BoardInput` consulta a `Board` (`host.station`, `host.active`, `host.stations`, `host.cam`, `host.blockers`, `host._tile_at`, `host._tap`). Desaparece con el paso 4.
+- Pendiente del autor: en el móvil, tocar fichas en los dos modos, arrastrar la lista de materias y el tablero (con inercia), pellizcar para acercar, tocar Atrás durante el deslizamiento entre rondas y que un toque corto sobre una loseta siga eligiéndola.

@@ -54,7 +54,7 @@ func update() -> Dictionary:
 
 ## Inercia del arrastre (estaciones y tablero): sigue un poco después de soltar.
 func drift(delta: float) -> void:
-	if pan_v.length() < 2.0 or not host.ptrs.is_empty():
+	if pan_v.length() < 2.0 or not host.input.ptrs.is_empty():
 		return
 	pan(pan_v * delta)
 	pan_v *= exp(-7.0 * delta)

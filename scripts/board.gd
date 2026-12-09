@@ -115,6 +115,7 @@ var cols: int = 0
 var rows: int = 0
 var fit: float = 10.0   # distancia del tablero: se recalcula en `_layout` con las filas del nivel
 var floor_cubes: FloorCubes
+var input: BoardInput           # toques, arrastre y pellizco (scripts/board_input.gd)
 var rig: CamRig                # la cámara: pose, vuelos, paneo y zoom (scripts/cam_rig.gd)
 # Atajos al estado de la cámara: `Board` conserva los nombres de siempre y el valor vive en `rig`.
 var cam_x: float:
@@ -150,12 +151,6 @@ var _rounds: Array = []       # parejas de cada ronda del nivel (Levels.round_si
 var _round: int = 0            # ronda en curso
 var _done_pairs: int = 0       # parejas de las rondas ya terminadas
 var _glide: Tween              # deslizamiento de la cámara hacia la ronda nueva
-var ptrs: Dictionary = {}
-var press_tile: Tile = null
-var press_start: Vector2 = Vector2.ZERO
-var last_pos: Vector2 = Vector2.ZERO
-var moved: bool = false
-var pinch_d: float = 0.0
 var back_tex: ImageTexture
 var bezel_tex: ImageTexture
 var gold: StandardMaterial3D
@@ -169,6 +164,7 @@ var _warm_offset: Vector3 = Vector3.ZERO  # desvío actual respecto al punto de 
 
 func _init() -> void:
 	rig = CamRig.new(self)
+	input = BoardInput.new(self)
 
 func _ready() -> void:
 	look = WorldLook.new()
@@ -311,7 +307,7 @@ func stop() -> void:
 	_clear_warm()
 	gen += 1
 	active = false
-	ptrs.clear()
+	input.ptrs.clear()
 	_clear_tiles()
 	_title_label = null
 	if board != null:
@@ -674,12 +670,6 @@ func _tile_at(pos: Vector2) -> Tile:
 			return t
 	return null
 
-func _blocked(pos: Vector2) -> bool:
-	for c in blockers:
-		if (c as Control).is_visible_in_tree() and (c as Control).get_global_rect().has_point(pos):
-			return true
-	return false
-
 func _apply_light() -> void:
 	apply_lighting()
 
@@ -690,98 +680,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			light_scale = clampf(light_scale + (0.1 if k == KEY_UP else -0.1), 0.2, 2.0)
 			_apply_light()
 		return
-	if not _settled or _t < 0.98:
-		return
-	if station == "game" and not active:
-		return
-	if e is InputEventScreenTouch:
-		var te := e as InputEventScreenTouch
-		if te.pressed:
-			_down(te.index, te.position)
-		else:
-			_up(te.index)
-	elif e is InputEventScreenDrag:
-		var de := e as InputEventScreenDrag
-		_move(de.index, de.position)
-	elif e is InputEventMouseButton and e.device != InputEvent.DEVICE_ID_EMULATION:
-		var mb := e as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				_down(-1, mb.position)
-			else:
-				_up(-1)
-		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_zoom_by(1.1)
-		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_zoom_by(1.0 / 1.1)
-	elif e is InputEventMouseMotion and e.device != InputEvent.DEVICE_ID_EMULATION:
-		var mm := e as InputEventMouseMotion
-		if mm.button_mask & MOUSE_BUTTON_MASK_LEFT:
-			_move(-1, mm.position)
-
-func _down(id: int, pos: Vector2) -> void:
-	if _blocked(pos):
-		return  # tocar "Atrás" no debe cortar el deslizamiento de la ronda
-	_stop_glide()
-	ptrs[id] = pos
-	last_pos = pos
-	if ptrs.size() == 1:
-		press_tile = _tile_at(pos) if station == "game" else null
-		press_start = pos
-		moved = false
-		_pan_v = Vector2.ZERO
-	else:
-		moved = true
-		press_tile = null
-		pinch_d = _pinch_distance()
-		_pan_v = Vector2.ZERO
-
-func _move(id: int, pos: Vector2) -> void:
-	if not ptrs.has(id):
-		return
-	var delta: Vector2 = pos - (ptrs[id] as Vector2)
-	ptrs[id] = pos
-	last_pos = pos
-	if ptrs.size() >= 2:
-		var d: float = _pinch_distance()
-		if pinch_d > 1.0:
-			_zoom_by(d / pinch_d)
-		pinch_d = d
-		_pan(delta * 0.5)
-		return
-	if not moved and pos.distance_to(press_start) > 12.0:
-		moved = true
-	if moved:
-		_pan(delta)
-		var dt: float = maxf(get_process_delta_time(), 0.001)
-		_pan_v = _pan_v.lerp(delta / dt, 0.45)
-
-func _up(id: int) -> void:
-	if not ptrs.has(id):
-		return
-	ptrs.erase(id)
-	if ptrs.size() == 2:
-		pinch_d = _pinch_distance()  # al levantar el tercer dedo, la pareja que pellizca cambia
-	if not ptrs.is_empty():
-		return
-	if not moved and press_tile != null:
-		_tap(press_tile)
-	elif not moved and station != "game":
-		_station_tap(last_pos)
-	press_tile = null
-	# La inercia sigue tras arrastrar; un toque la corta
-	if not moved:
-		_pan_v = Vector2.ZERO
-
-## Toque corto en las estaciones: la loseta que hay bajo el dedo.
-func _station_tap(pos: Vector2) -> void:
-	var st: Station = stations.get(station)
-	if st != null:
-		st.tap(pos, cam)
-
-func _pinch_distance() -> float:
-	var k: Array = ptrs.keys()
-	return (ptrs[k[0]] as Vector2).distance_to(ptrs[k[1]] as Vector2)
+	input.handle(e)
 
 # ---------- Reglas ----------
 
