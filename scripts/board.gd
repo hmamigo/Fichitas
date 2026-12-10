@@ -87,8 +87,6 @@ class Tile:
 	var matched: bool = false
 	var home: Vector3 = Vector3.ZERO
 
-var mode: String = "mem"
-var active: bool = false
 var blockers: Array = []   # controles de interfaz que no deben dejar pasar toques al tablero
 var station: String = "menu"  # "menu", "cats", "subjects", "themes", "mode", "album", "help", "about", "game" o "win"
 var menu_station: StationMenu
@@ -101,21 +99,57 @@ var help_station: StationHelp
 var about_station: StationAbout
 var win_station: StationWin
 var stations: Dictionary = {}   # nombre de la estación -> Station, en el orden en que se crearon (ver `_add_station`)
-var game_title: Dictionary = {}   # {name, sub, icon, color}: rótulo sobre la mesa del tablero ({} = sin franja)
-var progress_matched: int = 0     # parejas ya emparejadas en la partida actual
-var progress_total: int = 0       # parejas del nivel (0 = sin contador)
 var cam: Camera3D
 var sun: DirectionalLight3D
 var env: Environment          # atajos a los nodos de `look`
 var ground_mesh: PlaneMesh
 var light_scale: float = 1.0
-var board: Node3D
-var tiles: Array = []
-var cols: int = 0
-var rows: int = 0
-var fit: float = 10.0   # distancia del tablero: se recalcula en `_layout` con las filas del nivel
 var floor_cubes: FloorCubes
 var input: BoardInput           # toques, arrastre y pellizco (scripts/board_input.gd)
+var game: BoardGame             # las reglas: fichas, modos, rondas y contador (scripts/board_game.gd)
+# Atajos al estado del juego: `Board` conserva los nombres de siempre y el valor vive en `game`.
+var tiles: Array:
+	get: return game.tiles
+	set(v): game.tiles = v
+var mode: String:
+	get: return game.mode
+	set(v): game.mode = v
+var active: bool:
+	get: return game.active
+	set(v): game.active = v
+var fit: float:                # distancia del tablero: se recalcula en `BoardGame.layout`
+	get: return game.fit
+	set(v): game.fit = v
+var cols: int:
+	get: return game.cols
+	set(v): game.cols = v
+var rows: int:
+	get: return game.rows
+	set(v): game.rows = v
+var sel: Tile:
+	get: return game.sel
+	set(v): game.sel = v
+var lock: bool:
+	get: return game.lock
+	set(v): game.lock = v
+var gen: int:
+	get: return game.gen
+	set(v): game.gen = v
+var game_title: Dictionary:
+	get: return game.game_title
+	set(v): game.game_title = v
+var progress_total: int:
+	get: return game.progress_total
+	set(v): game.progress_total = v
+var progress_matched: int:
+	get: return game.progress_matched
+	set(v): game.progress_matched = v
+var _rounds: Array:
+	get: return game._rounds
+	set(v): game._rounds = v
+var _round: int:
+	get: return game._round
+	set(v): game._round = v
 var rig: CamRig                # la cámara: pose, vuelos, paneo y zoom (scripts/cam_rig.gd)
 # Atajos al estado de la cámara: `Board` conserva los nombres de siempre y el valor vive en `rig`.
 var cam_x: float:
@@ -141,22 +175,6 @@ var _fly: Tween:               # vuelo entre estaciones en curso
 	set(v): rig.fly = v
 var look: WorldLook            # entorno, luces y suelo (scripts/world_look.gd)
 var fx: TileFx                 # efectos de ficha (scripts/tile_fx.gd)
-var _title_label: FlatLabel    # franja del título, para actualizar el contador sin rehornear la mesa
-var lock: bool = false
-var gen: int = 0
-var revealed: Array = []
-var err: Dictionary = {}
-var sel: Tile = null
-var _rounds: Array = []       # parejas de cada ronda del nivel (Levels.round_sizes)
-var _round: int = 0            # ronda en curso
-var _done_pairs: int = 0       # parejas de las rondas ya terminadas
-var _glide: Tween              # deslizamiento de la cámara hacia la ronda nueva
-var back_tex: ImageTexture
-var bezel_tex: ImageTexture
-var gold: StandardMaterial3D
-var tile_body: ArrayMesh
-var face_up: ArrayMesh
-var face_down: ArrayMesh
 var warm: OmniLight3D          # lámpara cálida: acompaña al punto de mira, sin sombras
 var _warm_focus: Vector3 = Vector3.ZERO   # ficha/pareja marcada por el último toque
 var _warm_hold: float = 0.0               # segundos que falta para soltar el foco
@@ -164,6 +182,7 @@ var _warm_offset: Vector3 = Vector3.ZERO  # desvío actual respecto al punto de 
 
 func _init() -> void:
 	rig = CamRig.new(self)
+	game = BoardGame.new(self)
 	input = BoardInput.new(self)
 
 func _ready() -> void:
@@ -175,16 +194,12 @@ func _ready() -> void:
 	ground_mesh = look.ground_mesh
 	floor_cubes = look.floor_cubes
 	fx = TileFx.new()
-	_make_textures()
 	cam = Camera3D.new()
 	cam.fov = FOV
 	cam.near = 0.1
 	cam.far = 200.0
 	add_child(cam)
 	cam.current = true
-	tile_body = TileMesh.slab(0.49, 0.49, 0.16, HY * 2.0, 0.03, 5, 8)
-	face_up = TileMesh.face(FACE, HY + 0.003, true)
-	face_down = TileMesh.face(FACE, -HY - 0.003, false)
 	# Mesas del mundo (vacías hasta que main las vista). Todas pasan por `_add_station`: el orden
 	# de aquí es el del registro y fija el de los huecos del suelo.
 	menu_station = _add_station("menu", StationMenu.new(), MENU_X) as StationMenu
@@ -196,7 +211,7 @@ func _ready() -> void:
 	help_station = _add_station("help", StationHelp.new(), HELP_X) as StationHelp
 	about_station = _add_station("about", StationAbout.new(), ABOUT_X) as StationAbout
 	win_station = _add_station("win", StationWin.new(), WIN_X) as StationWin
-	get_viewport().size_changed.connect(_layout)
+	get_viewport().size_changed.connect(game.layout)
 
 ## Registra una estación: la coloca en su X, la cuelga del tablero y conecta su sonido (los toques
 ## en las estaciones también suenan y vibran como los del tablero). Es el único lugar donde hace
@@ -213,114 +228,6 @@ func _relay_sfx(name: String) -> void:
 	sfx.emit(name)
 
 # ---------- API ----------
-
-func start(pairs: Array, pop_delay: float = 0.0) -> void:
-	# El vuelo lo pide `main` antes de llamar aquí; si nadie lo hizo (pruebas), se salta.
-	if station != "game" and _settled:
-		fly_to_station("game", 0.0)
-	_clear_warm()
-	gen += 1
-	active = true
-	err.clear()
-	revealed.clear()
-	sel = null
-	lock = false
-	progress_matched = 0
-	progress_total = pairs.size()
-	_done_pairs = 0
-	_round = 0
-	_rounds.clear()
-	var at: int = 0
-	for n in Levels.round_sizes(pairs.size()):
-		_rounds.append(pairs.slice(at, at + n))
-		at += n
-	_build_round(pop_delay)
-
-## Dibuja la ronda en curso: fichas barajadas, vista desde arriba y cascada de entrada.
-func _build_round(pop_delay: float, glide: bool = false) -> void:
-	_stop_glide()
-	var from_x: float = cam_x
-	var from_z: float = cam_z
-	var from_zoom: float = zoom
-	_clear_tiles()
-	if _rounds.is_empty():
-		return
-	var items: Array = []
-	for pr in _rounds[_round]:
-		items.append({"id": pr["id"], "tex": pr["a"]})
-		items.append({"id": pr["id"], "tex": pr["b"]})
-	items.shuffle()
-	for it in items:
-		tiles.append(_make_tile(str(it["id"]), it["tex"]))
-	zoom = 1.0
-	cam_x = 0.0
-	_layout()
-	var rest: float = _game_rest_zoom()
-	var top: float = -_game_bounds(fit / rest).y   # empieza por la primera fila, como las listas
-	cam_z = top
-	if glide:
-		# Entre rondas la cámara no salta: parte de donde estaba y se desliza a la primera fila
-		cam_x = from_x
-		cam_z = from_z
-		zoom = from_zoom
-		_glide = create_tween().set_parallel(true)
-		_glide.tween_property(self, "cam_x", 0.0, GLIDE_SECS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		_glide.tween_property(self, "cam_z", top, GLIDE_SECS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		_glide.tween_property(self, "zoom", rest, GLIDE_SECS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	elif _settled:
-		# Sin vuelo en curso (pruebas, o repetir nivel ya estando en el tablero): encuadre directo.
-		zoom = rest
-	else:
-		# Con un vuelo en curso la cámara llega lejos y `_arrive()` hace el acercamiento como efecto.
-		zoom = 1.0
-		cam_z = 0.0
-	# Cascada de entrada: con 12 fichas un paso fijo de 0,03 s es poco, pero se acota igual
-	var step: float = minf(0.03, 0.75 / float(maxi(tiles.size(), 1)))
-	for i in tiles.size():
-		var t: Tile = tiles[i]
-		t.node.scale = Vector3.ONE * 0.001
-		var tw := t.node.create_tween()
-		tw.tween_interval(pop_delay + float(i) * step)
-		tw.tween_property(t.node, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-## Pasa a la ronda siguiente del mismo nivel (el contador sigue sumando parejas).
-## Corta el deslizamiento entre rondas (al tocar la pantalla manda el dedo, no la animación).
-func _stop_glide() -> void:
-	if _glide != null and _glide.is_valid():
-		_glide.kill()
-	_glide = null
-
-func _next_round() -> void:
-	_done_pairs += tiles.size() / 2
-	_round += 1
-	_clear_warm()
-	gen += 1
-	err.clear()
-	revealed.clear()
-	sel = null
-	lock = false
-	_build_round(0.15, true)
-
-func stop() -> void:
-	_stop_glide()
-	_stop_intro()
-	_clear_warm()
-	gen += 1
-	active = false
-	input.ptrs.clear()
-	_clear_tiles()
-	_title_label = null
-	if board != null:
-		board.queue_free()
-		board = null
-	cols = 0
-	rows = 0
-	progress_matched = 0
-	progress_total = 0
-	_rounds.clear()
-	_round = 0
-	_done_pairs = 0
-	_refresh_floor()
 
 ## Construye las losetas de una estación y reajusta los huecos del suelo.
 func build_menu(level: int) -> void:
@@ -342,56 +249,6 @@ func build_themes(cards: Array) -> void:
 	theme_station.build(cards)
 	_refresh_floor()
 
-
-## Título de la partida (materia, nivel y modo): va en una franja de la mesa del tablero.
-## Hay que fijarlo antes de `start`, para que la primera distribución ya cuente con la franja.
-func set_title(d: Dictionary) -> void:
-	game_title = d
-
-## Parejas ya emparejadas: la franja del título muestra el avance de la partida.
-func set_progress(matched: int) -> void:
-	matched = clampi(matched, 0, progress_total)
-	if matched == progress_matched:
-		return
-	progress_matched = matched
-	_refresh_title()
-
-## Parejas resueltas en el nivel: las de las rondas ya terminadas más las de la ronda en curso.
-func matched_pairs() -> int:
-	var n: int = 0
-	for t in tiles:
-		if (t as Tile).matched:
-			n += 1
-	return _done_pairs + n / 2
-
-## Texto del subtítulo con el contador, si la partida tiene parejas.
-func _title_now() -> Dictionary:
-	if progress_total <= 0 or game_title.is_empty():
-		return game_title
-	var d: Dictionary = game_title.duplicate()
-	var base: String = str(d.get("sub", ""))
-	if _rounds.size() > 1:
-		# Con varias rondas la franja (2 columnas de ancho) no da para el modo: se quita el último
-		# tramo ("Nivel 3 · Memoria" -> "Nivel 3") y se añade la ronda.
-		var cut: int = base.rfind(" · ")
-		if cut >= 0:
-			base = base.substr(0, cut)
-		base = "%s · Ronda %d/%d" % [base, _round + 1, _rounds.size()]
-	d["sub"] = "%s · %d de %d" % [base, progress_matched, progress_total]
-	return d
-
-## Vuelve a hornear la franja con el contador nuevo. Se hace una vez por pareja
-## (no en cada frame) y el rótulo mantiene la textura vieja hasta que la nueva
-## está pintada, así no parpadea.
-func _refresh_title() -> void:
-	if _title_label == null or not is_instance_valid(_title_label):
-		return
-	var w: int = int(_title_label.size.x * float(TITLE_PPU))
-	var h: int = int(_title_label.size.y * float(TITLE_PPU))
-	_title_label.update(Cards.label(_title_now(), w, h), w, h)
-
-func _title_extra() -> float:
-	return TITLE_H if not game_title.is_empty() else 0.0
 
 ## Paso previo a la partida: las dos formas de jugar. `title` es el rótulo plano de la mesa.
 func build_mode(mode_now: String, title: Dictionary = {}) -> void:
@@ -417,11 +274,6 @@ func build_win(data: Dictionary) -> void:
 	win_station.build(data)
 	_refresh_floor()
 
-func _clear_tiles() -> void:
-	for t in tiles:
-		t.node.queue_free()
-	tiles.clear()
-
 # ---------- Construcción de la escena ----------
 
 ## Resolución del 3D según la plataforma (ver `WorldLook.apply_render_scale`).
@@ -435,83 +287,6 @@ func sync_ground_planes() -> void:
 func apply_lighting() -> void:
 	if look != null:
 		look.apply_lighting(light_scale)
-
-func _make_textures() -> void:
-	back_tex = TileLook.back_texture()
-	bezel_tex = TileLook.bezel_texture()
-	gold = TileLook.gold_material(bezel_tex)
-
-func _face_material(tex: Texture2D) -> StandardMaterial3D:
-	return TileLook.face_material(tex, CLEARCOAT)
-
-func _make_tile(id: String, tex: Texture2D) -> Tile:
-	var t := Tile.new()
-	t.pair = id
-	t.node = Node3D.new()
-	t.flip = Node3D.new()
-	t.node.add_child(t.flip)
-	add_child(t.node)
-	t.body_mat = gold.duplicate() as StandardMaterial3D
-	var body := MeshInstance3D.new()
-	body.mesh = tile_body
-	body.material_override = t.body_mat
-	t.flip.add_child(body)
-	var face := MeshInstance3D.new()
-	face.mesh = face_up
-	t.face_mat = _face_material(tex)
-	face.material_override = t.face_mat
-	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	t.flip.add_child(face)
-	var back := MeshInstance3D.new()
-	back.mesh = face_down
-	t.back_mat = _face_material(back_tex)
-	back.material_override = t.back_mat
-	back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	t.flip.add_child(back)
-	t.up = mode == "assoc"
-	t.flip.rotation.z = 0.0 if t.up else PI
-	return t
-
-func _layout() -> void:
-	var n: int = tiles.size()
-	if n == 0:
-		return
-	cols = mini(2, n)   # como mucho 2 columnas: fichas grandes y desplazamiento solo vertical
-	rows = ceili(float(n) / float(cols))
-	for i in n:
-		var row: int = floori(float(i) / float(cols))
-		var in_row: int = cols if row < rows - 1 else n - cols * (rows - 1)
-		var col: int = i % cols
-		var tl: Tile = tiles[i]
-		tl.home = Vector3((float(col) - float(in_row - 1) * 0.5) * ST, MATCH_Y if tl.matched else REST_Y, (float(row) - float(rows - 1) * 0.5) * ST)
-		tl.node.position = tl.home
-	_build_board()
-	# El tablero usa la misma distancia que las estaciones (`_pose()` la divide por el zoom).
-	fit = CamView.VIEW_DIST
-	# El degradado del suelo se ajusta a lo que ve la cámara en este nivel
-	if ground_mesh != null:
-		ground_mesh.size = Vector2.ONE * (fit * 0.92)
-	if floor_cubes != null:
-		_refresh_floor()
-
-func _build_board() -> void:
-	if board != null:
-		board.queue_free()
-	board = Node3D.new()
-	add_child(board)
-	var w: float = float(cols) * ST + 0.5
-	var h: float = float(rows) * ST + 0.5
-	var extra: float = _title_extra()
-	# Con título, la mesa crece hacia arriba (−z) y el rótulo ocupa esa franja
-	var tb: Node3D = TileLook.table(board, w, h + extra)
-	tb.position.z = -extra * 0.5
-	_title_label = null
-	if extra > 0.0:
-		var tw: float = float(cols) * ST
-		var lb := FlatLabel.make(board, Vector2(tw, extra), _title_now(), 0.0, TITLE_PPU)
-		lb.position.z = -(float(rows) * ST * 0.5 + 0.25 + extra * 0.5)
-		FaceTex.settle(lb.views())
-		_title_label = lb
 
 # ---------- Cámara y estaciones ----------
 
@@ -617,8 +392,8 @@ func _apply_station_visibility(keep_stations_visible: bool = false) -> void:
 		(stations[n] as Station).visible = keep_stations_visible or station == n
 	# El tablero resuelto se esconde al llegar a otra estación (en pantallas anchas asomaría)
 	var in_game: bool = keep_stations_visible or station == "game"
-	if board != null:
-		board.visible = in_game
+	if game.board != null:
+		game.board.visible = in_game
 	for t in tiles:
 		t.node.visible = in_game
 	_refresh_floor()
@@ -663,13 +438,6 @@ func _ground_point(pos: Vector2) -> Vector3:
 		return Vector3(INF, 0.0, INF)
 	return o + d * (-o.y / d.y)
 
-func _tile_at(pos: Vector2) -> Tile:
-	var g: Vector3 = _ground_point(pos)
-	for t in tiles:
-		if absf(g.x - t.home.x) <= 0.5 and absf(g.z - t.home.z) <= 0.5:
-			return t
-	return null
-
 func _apply_light() -> void:
 	apply_lighting()
 
@@ -682,159 +450,51 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	input.handle(e)
 
-# ---------- Reglas ----------
+# ---------- Juego (delegados a `BoardGame`) ----------
+
+## Empieza una partida con las parejas dadas (ver `BoardGame.start`).
+func start(pairs: Array, pop_delay: float = 0.0) -> void:
+	game.start(pairs, pop_delay)
+
+## Corta la partida y limpia el tablero (ver `BoardGame.stop`).
+func stop() -> void:
+	game.stop()
+
+## Título de la partida (materia, nivel y modo): va en una franja de la mesa del tablero.
+## Hay que fijarlo antes de `start`, para que la primera distribución ya cuente con la franja.
+func set_title(d: Dictionary) -> void:
+	game.set_title(d)
+
+## Parejas ya emparejadas: la franja del título muestra el avance de la partida.
+func set_progress(matched: int) -> void:
+	game.set_progress(matched)
+
+## Parejas resueltas en el nivel: las de las rondas ya terminadas más las de la ronda en curso.
+func matched_pairs() -> int:
+	return game.matched_pairs()
 
 func _tap(t: Tile) -> void:
-	_focus_warm(Vector3(t.home.x, 0.0, t.home.z))
-	if mode == "assoc":
-		_tap_assoc(t)
-	else:
-		_tap_mem(t)
+	game.tap(t)
 
-func _partner(t: Tile) -> Tile:
-	for o in tiles:
-		if o != t and o.pair == t.pair:
-			return o
-	return null
+func _tile_at(pos: Vector2) -> Tile:
+	return game.tile_at(pos)
 
-func _tap_mem(t: Tile) -> void:
-	if lock or t.up or t.matched:
-		return
-	t.seen = true
-	_flip(t, true)
-	sfx.emit("flip")
-	revealed.append(t)
-	if revealed.size() < 2:
-		return
-	lock = true
-	var g: int = gen
-	await get_tree().create_timer(0.45).timeout
-	if g != gen:
-		return
-	var a: Tile = revealed[0]
-	var b: Tile = revealed[1]
-	revealed.clear()
-	if a.pair == b.pair:
-		_resolve_ok(a, b)
-		lock = false
-	else:
-		var pa: Tile = _partner(a)
-		if pa != null and pa.seen:
-			err[a.pair] = true  # la pareja de la primera ya se había visto: error de memoria
-		sfx.emit("err")
-		await get_tree().create_timer(0.55).timeout
-		if g != gen:
-			return
-		_flip(a, false)
-		_flip(b, false)
-		await get_tree().create_timer(0.35).timeout
-		if g != gen:
-			return
-		lock = false
-
-func _tap_assoc(t: Tile) -> void:
-	if t.matched or lock:
-		return
-	if sel == null:
-		sfx.emit("flip")
-		sel = t
-		_lift(t, 0.3)
-		fx.glow(t, Color("3b82f6"), 0.55)
-		TileLook.sheen(self, t.face_mat)
-		return
-	var a: Tile = sel
-	sel = null
-	_unsel(a)
-	if a != t:
-		_resolve_assoc(a, t)
-
-func _resolve_assoc(a: Tile, b: Tile) -> void:
-	if a.pair == b.pair:
-		_resolve_ok(a, b)
-	else:
-		err[a.pair] = true  # error de la ficha elegida primero
-		sfx.emit("err")
-		fx.shake(a)
-		fx.shake(b)
+func _next_round() -> void:
+	game.next_round()
 
 func _resolve_ok(a: Tile, b: Tile) -> void:
-	_focus_warm(Vector3((a.home.x + b.home.x) * 0.5, 0.0, (a.home.z + b.home.z) * 0.5))
-	fx.unglow(a)
-	fx.unglow(b)
-	_match(a)
-	_match(b)
-	fx.sparks(a)
-	fx.sparks(b)
-	sfx.emit("ok")
-	pair_done.emit(a.pair, not err.has(a.pair))
-	_check_win()
-
-func _match(t: Tile) -> void:
-	t.matched = true
-	t.home.y = MATCH_Y
-	# Resuelta: bisel verde, imagen atenuada, un poco translúcida y ficha hundida
-	t.body_mat.emission_enabled = false
-	var body := Color("5ac489")
-	body.a = MATCH_ALPHA
-	t.body_mat.albedo_color = body
-	t.body_mat.roughness = 0.38
-	t.face_mat.albedo_color = Color(0.70, 0.80, 0.74, MATCH_ALPHA)
-	t.back_mat.albedo_color = Color(0.70, 0.80, 0.74, MATCH_ALPHA)
-	# Las resueltas se apagan un poco también por emisión, no solo por albedo.
-	t.face_mat.emission_energy_multiplier = TileLook.FACE_GLOW * 0.35
-	t.back_mat.emission_energy_multiplier = TileLook.FACE_GLOW * 0.35
-	# Las superficies transparentes no escriben profundidad: el cuerpo va antes que las caras
-	for m in [t.body_mat, t.face_mat, t.back_mat]:
-		(m as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	t.body_mat.render_priority = 0
-	t.face_mat.render_priority = 1
-	t.back_mat.render_priority = 1
-	var tw := t.node.create_tween()
-	tw.tween_property(t.node, "position:y", MATCH_Y, 0.1)
-	tw.parallel().tween_property(t.node, "scale", Vector3.ONE * 1.12, 0.12)
-	tw.tween_property(t.node, "scale", Vector3.ONE * 0.95, 0.18)
-	fx.flash(t, Color(1.0, 0.94, 0.66, 1.0))
-
-func _check_win() -> void:
-	for t in tiles:
-		if not t.matched:
-			return
-	var g: int = gen
-	lock = true
-	var last: bool = _round >= _rounds.size() - 1
-	for i in tiles.size():
-		var t: Tile = tiles[i]
-		var tw := t.node.create_tween()
-		tw.tween_interval(0.4 + i * 0.05)
-		tw.tween_property(t.node, "position:y", 0.45, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		tw.tween_callback(fx.sparks.bind(t))  # estallido de estrellas en lo alto del salto
-		tw.tween_property(t.node, "position:y", MATCH_Y, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	await get_tree().create_timer(1.1 + tiles.size() * 0.05).timeout
-	if g != gen or not active:
-		return
-	if last:
-		sfx.emit("win")
-		won.emit()
-	else:
-		_next_round()
-
-# ---------- Animaciones ----------
-
-func _flip(t: Tile, up: bool) -> void:
-	t.up = up
-	# El brillo va en la cara que queda a la vista al terminar el giro.
-	TileLook.sheen(self, t.face_mat if up else t.back_mat)
-	TileLook.rim(self, t.body_mat)
-	var tw := t.node.create_tween()
-	tw.tween_property(t.flip, "rotation:z", 0.0 if up else PI, 0.33).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	var hop := t.node.create_tween()
-	hop.tween_property(t.node, "position:y", 0.5, 0.165).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	hop.tween_property(t.node, "position:y", REST_Y, 0.165).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-
-func _lift(t: Tile, y: float) -> void:
-	var tw := t.node.create_tween()
-	tw.tween_property(t.node, "position:y", y, 0.15).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	game.resolve_ok(a, b)
 
 func _unsel(t: Tile) -> void:
-	_lift(t, MATCH_Y if t.matched else REST_Y)
-	fx.unglow(t)
+	game.unsel(t)
+
+func _title_now() -> Dictionary:
+	return game.title_now()
+
+func _title_extra() -> float:
+	return game.title_extra()
+
+func _stop_glide() -> void:
+	game.stop_glide()
+
+# ---------- Animaciones ----------

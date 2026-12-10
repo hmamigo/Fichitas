@@ -1,6 +1,6 @@
 # Plan: partir `board.gd`
 
-Estado: **propuesta aprobada (8 de diciembre de 2026)**. Pasos 1 a 3 hechos (ver abajo); paso 4 pendiente.
+Estado: **propuesta aprobada (8 de diciembre de 2026)**. **Plan completo**: los 4 pasos están hechos (ver abajo).
 
 ## Diagnóstico (medido sobre `main` a3cf113)
 
@@ -29,7 +29,7 @@ Los últimos commits que lo tocaron son experimentos visuales (lámpara que sigu
 1. **Entorno y efectos** (**hecho**, sin cambios visibles): `world_look.gd` (entorno, luces, cielo, suelo cercano y lejano) y `tile_fx.gd` (chispas, destello, brillo, sacudida). ~370 líneas.
 2. **Cámara** (**hecho**, `cam_rig.gd`: pose, mezcla, vuelos, límites de paneo y memoria de la vista). Las pruebas leen `board.cam_z`, `zoom`, `station` y `_t`, así que `Board` los mantiene como propiedades que delegan.
 3. **Entrada** (**hecho**, `board_input.gd`: toques, arrastre, pellizco e inercia).
-4. **Reglas** (`board_game.gd`: rondas, modos, fichas). Es lo más enredado: comparte estado con la entrada (`ptrs`, `tiles`, `lock`, `sel`) y casi todas las pruebas llaman a `_tap`, `_rounds` o `_next_round`.
+4. **Reglas** (**hecho**, `board_game.gd`: rondas, modos, fichas). Es lo más enredado: comparte estado con la entrada (`ptrs`, `tiles`, `lock`, `sel`) y casi todas las pruebas llaman a `_tap`, `_rounds` o `_next_round`.
 
 Criterio de cierre de cada paso: `godot --headless --path . --script res://tests/<prueba>.gd` en verde para todas las pruebas y el aspecto igual en el móvil.
 
@@ -59,3 +59,13 @@ Criterio de cierre de cada paso: `godot --headless --path . --script res://tests
 - Se agregó `tests/test_board_input.gd`, con eventos táctiles reales. No existía ninguna prueba de gestos; se comprobó que detecta errores rompiendo a propósito el código (umbral de arrastre, guarda del vuelo, bloqueo por controles y zoom del pellizco) y la guarda del vuelo no estaba cubierta hasta entonces: se agregó.
 - Deuda declarada: `BoardInput` consulta a `Board` (`host.station`, `host.active`, `host.stations`, `host.cam`, `host.blockers`, `host._tile_at`, `host._tap`). Desaparece con el paso 4.
 - Pendiente del autor: en el móvil, tocar fichas en los dos modos, arrastrar la lista de materias y el tablero (con inercia), pellizcar para acercar, tocar Atrás durante el deslizamiento entre rondas y que un toque corto sobre una loseta siga eligiéndola.
+
+## Paso 4: resultado
+
+- `scripts/board_game.gd` (`BoardGame`, objeto de `Board`): las fichas y la mesa (`start`, `layout`, `_make_tile`, `_build_board`), los dos modos (`_tap_mem`, `_tap_assoc`), `resolve_ok`, `_match`, `_check_win`, las rondas (`_build_round`, `next_round`, deslizamiento entre rondas), el contador (`set_progress`, `matched_pairs`) y la franja del título. Se llevó todo el estado de la partida (`tiles`, `mode`, `active`, `lock`, `sel`, `revealed`, `err`, `gen`, rondas, título) y las texturas y mallas de la ficha.
+- `board.gd` pasó de **840 a 500 líneas** (de 1 402 al empezar: -902, un 64 %). Con `board_game.gd` (446), `cam_rig.gd` (245), `board_input.gd` (122), `world_look.gd` (194) y `tile_fx.gd` (175), cada responsabilidad tiene su archivo y ninguno pasa de 450 líneas.
+- Se quedan en `Board`: las señales (`won`, `pair_done`, `sfx`), el registro y la visibilidad de estaciones, `_refresh_floor`, la lámpara cálida que sigue al toque, `_ground_point` y las constantes que lee `dev_knobs`. `Board` es ahora una fachada: 14 atajos de estado y 13 delegados con los nombres de siempre, para que `main`, las estaciones, el taller y las pruebas no cambien.
+- `CamRig` y `BoardInput` ya no pasan por los atajos de `Board`: preguntan a `board.game` directamente (la deuda declarada en los pasos 2 y 3 queda saldada). Lo que todavía consultan a `Board` es la estación y el registro de estaciones, que es lo que hace de `Board` el dueño del mundo.
+- Las 15 pruebas anteriores pasan **sin cambios**; se agregó `tests/test_board_game.gd`. Se comprobó, rompiendo a propósito el código, que la batería detecta: pareja correcta que no se resuelve, rondas que no suman parejas, `won` antes de tiempo y un contador sin tope.
+- Se sigue pudiendo reducir más: los atajos y delegados de `Board` pueden desaparecer si `main` y las pruebas pasan a usar `board.game.*` y `board.rig.*`, y `_update_world` (niebla, sombras, lámpara) puede pasar a `WorldLook`. No se hizo: cambiaría muchas líneas de pruebas sin ganar claridad por ahora.
+- Pendiente del autor: en el móvil, jugar un nivel completo en Memoria y otro en Asociación (error, acierto, chispas), uno con varias rondas (contador y deslizamiento), ganar y seguir al nivel siguiente, y volver atrás a mitad de partida.

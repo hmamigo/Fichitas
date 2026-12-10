@@ -107,7 +107,7 @@ func pose() -> Dictionary:
 			"yaw": 0.0,
 		}
 	# La mesa del tablero crece hacia arriba con el título: la cámara mira un poco más allá del centro
-	return {"target": Vector3(cam_x, 0.0, cam_z - host._title_extra() * 0.5), "dist": host.fit / zoom, "tilt": Board.TILT, "yaw": 0.0}
+	return {"target": Vector3(cam_x, 0.0, cam_z - host.game.title_extra() * 0.5), "dist": host.game.fit / zoom, "tilt": Board.TILT, "yaw": 0.0}
 
 ## Pose que se está viendo ahora mismo (a mitad de un vuelo, la mezcla).
 func pose_now() -> Dictionary:
@@ -133,11 +133,11 @@ func pan_bounds(dist: float) -> Vector2:
 ## Cuánto se puede desplazar la cámara en el tablero sin perder de vista la mesa: como en las listas,
 ## solo en vertical mientras el ancho quepa (en horizontal solo si se acerca con el zoom).
 func game_bounds(dist: float) -> Vector2:
-	if host.cols <= 0 or host.rows <= 0:
+	if host.game.cols <= 0 or host.game.rows <= 0:
 		return Vector2.ZERO
 	var view: Vector2 = CamView.visible_size(host.get_viewport(), dist)
-	var w: float = float(host.cols) * Board.ST + 0.5
-	var h: float = float(host.rows) * Board.ST + 0.5 + host._title_extra()
+	var w: float = float(host.game.cols) * Board.ST + 0.5
+	var h: float = float(host.game.rows) * Board.ST + 0.5 + host.game.title_extra()
 	return Vector2(maxf((w - view.x) * 0.5, 0.0), maxf((h - view.y) * 0.5 + view.y * Board.PAN_PAD_Y, 0.0))
 
 ## Olvida el desplazamiento guardado de una lista: la próxima vez empieza por arriba
@@ -148,7 +148,7 @@ func forget_view(name: String) -> void:
 ## Lleva la cámara de una estación a otra. `start_at` salta el principio del vuelo
 ## (entre niveles basta un acercamiento corto).
 func fly_to(name: String, secs: float, start_at: float = 0.0) -> void:
-	host._stop_glide()  # si venimos de cambiar de ronda, su deslizamiento no debe pelear con el vuelo
+	host.game.stop_glide()  # si venimos de cambiar de ronda, su deslizamiento no debe pelear con el vuelo
 	stop_intro()
 	host._clear_warm()  # durante el vuelo la lámpara acompaña al punto de mira, no a una ficha que se va
 	if fly != null:
@@ -201,9 +201,9 @@ func _remember_view() -> void:
 func arrive() -> void:
 	settled = true
 	host._apply_station_visibility()
-	if host.station != "game" and not host.tiles.is_empty():
+	if host.station != "game" and not host.game.tiles.is_empty():
 		host.stop()
-	elif host.station == "game" and host.active and zoom < game_rest_zoom() - 0.01:
+	elif host.station == "game" and host.game.active and zoom < game_rest_zoom() - 0.01:
 		# El vuelo llega a la distancia de las estaciones; recién acá la cámara se acerca al tablero.
 		zoom_to_rest()
 
@@ -216,7 +216,7 @@ func game_rest_zoom() -> float:
 func zoom_to_rest() -> void:
 	stop_intro()
 	var rest: float = game_rest_zoom()
-	var top: float = -game_bounds(host.fit / rest).y
+	var top: float = -game_bounds(host.game.fit / rest).y
 	settled = false
 	intro = host.create_tween().set_parallel(true)
 	intro.tween_property(self, "zoom", rest, Board.INTRO_SECS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)

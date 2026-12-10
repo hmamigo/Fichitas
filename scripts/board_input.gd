@@ -28,7 +28,7 @@ func _init(h: Board) -> void:
 func handle(e: InputEvent) -> void:
 	if not host.rig.settled or host.rig.mix < 0.98:
 		return
-	if host.station == "game" and not host.active:
+	if host.station == "game" and not host.game.active:
 		return
 	if e is InputEventScreenTouch:
 		var te := e as InputEventScreenTouch
@@ -58,11 +58,11 @@ func handle(e: InputEvent) -> void:
 func down(id: int, pos: Vector2) -> void:
 	if _blocked(pos):
 		return  # tocar "Atrás" no debe cortar el deslizamiento de la ronda
-	host._stop_glide()
+	host.game.stop_glide()
 	ptrs[id] = pos
 	last_pos = pos
 	if ptrs.size() == 1:
-		press_tile = host._tile_at(pos) if host.station == "game" else null
+		press_tile = host.game.tile_at(pos) if host.station == "game" else null
 		press_start = pos
 		moved = false
 		host.rig.pan_v = Vector2.ZERO
@@ -101,7 +101,7 @@ func up(id: int) -> void:
 	if not ptrs.is_empty():
 		return
 	if not moved and press_tile != null:
-		host._tap(press_tile)
+		host.game.tap(press_tile)
 	elif not moved and host.station != "game":
 		_station_tap(last_pos)
 	press_tile = null
