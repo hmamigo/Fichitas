@@ -790,6 +790,15 @@ func _on_next() -> void:
 		return
 	_start(_pending_pairs, _pending_label)
 
+## En escritorio y en web no hay botón Atrás: Esc hace lo mismo que el de la interfaz.
+## En el menú no hace nada (cerrar el juego es cosa de la ventana, no de una tecla).
+func _unhandled_key_input(e: InputEvent) -> void:
+	var k := e as InputEventKey
+	if k == null or not k.pressed or k.echo or k.keycode != KEY_ESCAPE or state == S.MENU:
+		return
+	get_viewport().set_input_as_handled()
+	_on_back()
+
 func _on_back() -> void:
 	match state:
 		S.MODE:

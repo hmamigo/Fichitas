@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guía para agentes (y personas) que trabajan en **Fichitas**: un juego 3D educativo de fichas hecho con Godot, solo para Android. Leé esto antes de tocar el código.
+Guía para agentes (y personas) que trabajan en **Fichitas**: un juego 3D educativo de fichas hecho con Godot. Android es la plataforma principal; también se exporta a Linux y Windows, y la web es experimental. Leé esto antes de tocar el código.
 
 ## Idioma y trato
 
@@ -13,7 +13,7 @@ Guía para agentes (y personas) que trabajan en **Fichitas**: un juego 3D educat
 
 - **Godot 4.7.2**, GDScript.
 - Renderizador **Compatibility**. No usar funciones que ese renderizador no soporte ni efectos pesados (iluminación global, reflejos en pantalla, sombras costosas, etc.).
-- Plataforma: **Android**, orientación **vertical**. No se hace versión de escritorio.
+- Plataforma: **Android**, orientación **vertical**, es la principal: es la que se prueba en el móvil antes de cada cambio. **Linux y Windows** se exportan con los presets de `tools/desktop_presets.py` (ventana vertical de 540×960, redimensionable) y la **web** es experimental y sin validar (ver README). Las tres usan el mismo código: el aspecto móvil (`mobile`) sigue siendo solo del móvil.
 - Entrada **táctil primero**: tocar, deslizar, zoom con dos dedos. **No se arrastran fichas**: en Asociación se toca una y luego su pareja.
 
 ## Concepto del juego
@@ -139,9 +139,9 @@ Cada materia vive en `packs/<id>/pack.json`:
 - **No** hay materias premium, códigos de desbloqueo, Play Billing ni publicidad. Las propinas voluntarias externas están previstas para después del lanzamiento, fuera del flujo del jugador chico, sin contraprestación (no dan contenido, acceso ni beneficios) y no se implementan ahora. La app no tiene enlace de propinas hoy; si algún día se agrega, va en una sección "Para adultos" con *parental gate* y no cambia la jugabilidad.
 - **No** hay servidor.
 - **No** hay cronómetro, estrellas ni música.
-- **No** hay versión de escritorio.
+- **Reabierta el 11 de diciembre de 2026:** ya hay exportación a Linux y Windows (y web experimental). Android sigue siendo la plataforma que manda; las demás se prueban a mano de vez en cuando y no deben condicionar el diseño táctil. En escritorio y web, **Esc equivale a Atrás** (no hace nada en el menú).
 - El modo de juego **no** vuelve al menú principal: se elige en su propia estación antes de jugar.
-- El juego se mantiene dentro del ecosistema de Google Play.
+- En Android, el juego se mantiene dentro del ecosistema de Google Play. Dónde se distribuyen las versiones de escritorio y web no está decidido.
 
 ## Cómo trabajar
 
@@ -167,7 +167,7 @@ Fichitas/
 ├── assets/            iconos (SVG de línea en icons/, PNG a color en emoji/), icono del juego (icon/), shaders (fondo y efectos) y licencias de terceros
 ├── fonts/             Nunito variable y Baloo 2 (OFL), empaquetadas en el juego
 ├── addons/godot_ai/   plugin de editor y ayudante de depuración (MCP); no es jugabilidad
-├── tools/             utilidades del autor (make_icon.py y render_icon.gd regeneran el icono del juego; probe_escala.gd mide cómo crecen las listas y el suelo; pack_tool.py crea, valida y lista paquetes, ver docs/AGREGAR_TEMAS.md)
+├── tools/             utilidades del autor (make_icon.py y render_icon.gd regeneran el icono del juego; probe_escala.gd mide cómo crecen las listas y el suelo; desktop_presets.py agrega los presets de Linux, Windows y web a `export_presets.cfg`; pack_tool.py crea, valida y lista paquetes, ver docs/AGREGAR_TEMAS.md)
 ├── project.godot      Compatibility, 960×1707 vertical, escena principal
 ├── export_presets.cfg preset Android (no se versiona: puede llevar contraseñas)
 ├── icon.svg           icono del juego (dos fichas con estrella sobre el mosaico de cubos)
@@ -276,6 +276,7 @@ godot --headless --path . --script res://tests/test_tours.gd
 godot --headless --path . --script res://tests/test_cam_rig.gd
 godot --headless --path . --script res://tests/test_board_input.gd
 godot --headless --path . --script res://tests/test_board_game.gd
+godot --headless --path . --script res://tests/test_desktop.gd
 godot --headless --path . --script res://tests/test_flow.gd
 godot --headless --path . --script res://tests/test_review.gd
 godot --headless --path . --script res://tests/test_packs.gd
@@ -296,6 +297,7 @@ godot --headless --path . --script res://tests/compile_shaders.gd
 | `test_cam_rig` | `CamRig`: los atajos de `Board` (`cam_x`, `cam_z`, `zoom`, `_t`...) y el rig no se desincronizan (ni al animarlos con un tween), pose y mezcla, vuelo de 0 s y con tween, la cámara mira al punto de mira y la memoria de las listas. |
 | `test_board_input` | Gestos con eventos reales: toque sobre una ficha, arrastre (umbral de 12 px, inercia, no toca), pellizco, rueda, toque en una estación, y cuándo se ignora la entrada (cámara en vuelo, control 2D encima, sin partida). Se verificó rompiendo a propósito el código (mutación). |
 | `test_board_game` | `BoardGame`: los atajos de `Board` y el juego no se desincronizan, `start`/`stop`, rondas, contador y título (el modo se quita al haber varias rondas), `tile_at`, y que `CamRig` y `BoardInput` lleguen al juego por `board.game`. Las reglas de los modos las cubren `test_game`, `test_rounds` y `test_flow`; se verificó rompiendo a propósito resolución de parejas, suma entre rondas, `won` y el tope del contador. |
+| `test_desktop` | Escritorio y web: se importan texturas S3TC y ETC2 (los `.import` traen los dos formatos) y Esc funciona como Atrás (no en el menú, ni repetida, ni al soltar; cierra primero el dato curioso del álbum). |
 | `test_rounds` | Reparto en rondas (`Levels.round_sizes`), 2 columnas, límites de desplazamiento vertical, paso entre rondas con el contador acumulado y `won` una sola vez. |
 | `test_flow` | Flujo completo: menú → materias → modo → tablero → victoria → álbum, encuadre de cámara, cobertura del suelo en los extremos de las listas, contador de parejas, memoria de la posición de las listas y guardado. |
 | `test_review` | Repaso espaciado, calendario, sesión de repaso y sonidos. |

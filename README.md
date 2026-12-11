@@ -2,7 +2,7 @@
 
 Juego 3D de fichas para aprender jugando. Las fichas parecen pines esmaltados sobre un suelo de cubos de colores, y la cámara viaja de una zona a otra del mismo mundo: menú, materias, modo, tablero, nivel completado y álbum.
 
-Hecho con **Godot 4.7.2** (renderizador *Compatibility*) para **Android**, en vertical.
+Hecho con **Godot 4.7.2** (renderizador *Compatibility*) para **Android**, en vertical (también se exporta a Linux y Windows, y a la web de forma experimental; ver más abajo).
 
 ## Cómo se juega
 
@@ -109,6 +109,7 @@ godot --headless --path . --script res://tests/test_tours.gd
 godot --headless --path . --script res://tests/test_cam_rig.gd
 godot --headless --path . --script res://tests/test_board_input.gd
 godot --headless --path . --script res://tests/test_board_game.gd
+godot --headless --path . --script res://tests/test_desktop.gd
 godot --headless --path . --script res://tests/test_flow.gd
 godot --headless --path . --script res://tests/test_review.gd
 godot --headless --path . --script res://tests/test_packs.gd
@@ -141,6 +142,32 @@ tests/*, docs/*, tools/*, .agents/*, addons/godot_ai/*, addons/godot_ai/**/*, sc
 
 `addons/godot_ai/` es el complemento de depuración (unos 3 MB); su propio complemento de exportación quita el autoload `_mcp_game_helper` del paquete, así que el juego exportado no lo necesita. `export_presets.cfg` no se versiona, así que si se regenera el preset hay que volver a pegar este filtro.
 
+## Exportar a Linux, Windows y web
+
+Android sigue siendo la plataforma principal. Las otras salen del mismo código y **se prueban a mano de vez en cuando**: en escritorio la ventana es vertical (540×960) y se puede redimensionar, el ratón hace lo mismo que el dedo (arrastrar, rueda para el zoom) y **Esc** equivale a Atrás.
+
+Con las plantillas de exportación de Godot 4.7.2 instaladas (**Editor > Gestionar plantillas de exportación**):
+
+```bash
+python3 tools/desktop_presets.py                 # agrega los presets Linux y Windows (con "web", también Web)
+godot --headless --path . --export-release "Linux" build/linux/Fichitas.x86_64
+godot --headless --path . --export-release "Windows" build/windows/Fichitas.exe
+```
+
+`tools/desktop_presets.py` solo **agrega** los presets que falten a `export_presets.cfg` (que no se versiona) y nunca toca los existentes, el de Android incluido. Usan el mismo filtro de exclusión que Android, el ejecutable lleva el paquete embebido (un solo archivo) y solo se incluyen las texturas S3TC/BPTC. El de Windows no modifica el icono ni la versión del `.exe` (eso necesita `rcedit` y Wine fuera de Windows) y no está firmado.
+
+Medido el 11 de diciembre de 2026 (exportando en Linux, sin ejecutar en Windows ni en navegador):
+
+| Salida | Tamaño | Comprimido (deflate/gzip) |
+|---|---|---|
+| Linux (`Fichitas.x86_64`) | 140 MB | ~34 MB |
+| Windows (`Fichitas.exe`) | 176 MB | ~43 MB |
+| Web (sin hilos, `.pck` + `.wasm`) | ~106 MB | ~15 MB |
+
+El tamaño en bruto lo domina el `.pck` (~67 MB de texturas con compresión VRAM, que no se reduce al exportar pero sí al comprimir: ~5 MB). Lo que pesa para quien lo descarga es la columna de la derecha.
+
+**Web: experimental y sin validar.** Se exporta con `thread_support=false`, para que funcione en cualquier servidor estático sin cabeceras especiales. No se probó en un navegador. Falta resolver "Cargar paquete" (el selector nativo de archivos no existe en navegador; los paquetes del usuario vivirían en IndexedDB y se perderían al borrar los datos del sitio).
+
 ## Estado
 
 En desarrollo. Lo que viene:
@@ -149,7 +176,7 @@ En desarrollo. Lo que viene:
 - Medir el AAB cada ~10 temas y decidir si hace falta comprimir texturas o usar paquetes de recursos de Play (F6).
 - Más materias para Peques (colores, formas, mamá y cría).
 - Paquetes externos de fichas, con más pulido, y carga de imágenes del usuario.
-- Terminar de partir `board.gd` (pasos 2 a 4 de `docs/REFACTOR_BOARD.md`).
+- Probar Linux y Windows en máquinas reales, y decidir si la web sigue adelante (y qué hacer con "Cargar paquete").
 
 Por ahora el juego no tiene materias premium, códigos de desbloqueo, publicidad ni donaciones dentro de la app. Primero se termina el juego y se ve si gusta; las propinas voluntarias, si las hay, serán por fuera de la app y después del lanzamiento.
 
